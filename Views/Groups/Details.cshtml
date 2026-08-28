@@ -1,0 +1,310 @@
+@model GroupDetailsViewModel
+@{
+    ViewData["Title"] = Model.Group.Name;
+    var group = Model.Group;
+    var invitesLeft = Math.Max(0, group.TargetSize - group.Members.Count(m =>
+        m.Status == GroupMemberStatus.Accepted || m.Status == GroupMemberStatus.Invited));
+    var isLive = group.Status is GroupStatus.Forming or GroupStatus.Ready;
+}
+
+<nav aria-label="breadcrumb">
+    <ol class="breadcrumb small">
+        <li class="breadcrumb-item"><a asp-action="Index">My groups</a></li>
+        <li class="breadcrumb-item active" aria-current="page">@group.Name</li>
+    </ol>
+</nav>
+
+<div class="card mb-4">
+    <div class="card-body">
+        <div class="d-flex flex-wrap justify-content-between align-items-start gap-3">
+            <div>
+                <h1 class="h4 mb-1">
+                    @group.Name
+                    <span class="badge @group.StatusBadgeClass align-middle fs-6">@group.Status</span>
+                </h1>
+                <p class="text-muted small mb-0">
+                    Led by @group.Leader?.FullName
+                    &middot; created @group.CreatedAt.ToLocalTime().ToString("dd MMM yyyy")
+                    &middot; target @group.TargetSize bed(s)
+                </p>
+                @if (!string.IsNullOrWhiteSpace(group.Note))
+                {
+                    <p class="small text-muted mt-2 mb-0"><em>@group.Note</em></p>
+                }
+            </div>
+            <div class="text-center">
+                <div class="display-6 fw-bold">@(group.AverageCgpa?.ToString("0.00") ?? "—")</div>
+                <div class="small text-muted">average CGPA</div>
+                <div class="small text-muted">@group.AcceptedCount confirmed member(s)</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row g-4">
+    <div class="col-lg-7">
+        <div class="card mb-4">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <span><i class="bi bi-people-fill me-2"></i>Roster</span>
+                <span class="badge bg-secondary">@group.Members.Count</span>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-sm align-middle shms-table-tight mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Member</th>
+                            <th>Department</th>
+                            <th class="shms-num">CGPA</th>
+                            <th>Status</th>
+                            @if (Model.ViewerIsLeader && isLive)
+                            {
+                                <th class="text-end"></th>
+                            }
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var member in group.Members.OrderByDescending(m => m.IsLeader)
+                                                             .ThenBy(m => m.Student!.FullName))
+                        {
+                            <tr>
+                                <td>
+                                    <div class="fw-semibold">
+                                        @member.Student?.FullName
+                                        @if (member.IsLeader)
+                                        {
+                                            <span class="badge bg-dark ms-1">Leader</span>
+                                        }
+                                    </div>
+                                    <div class="small text-muted">@member.Student?.StudentId</div>
+                                </td>
+                                <td class="small">@(member.Student?.Department ?? "—")</td>
+                                <td class="shms-num">
+                                    @(member.Student?.CGPA?.ToString("0.00") ?? "—")
+                                </td>
+                                <td>
+                                    <span class="badge @member.StatusBadgeClass">@member.Status</span>
+                                </td>
+                                @if (Model.ViewerIsLeader && isLive)
+                                {
+                                    <td class="text-end">
+                                        @if (!member.IsLeader
+                                             && member.Status is GroupMemberStatus.Invited or GroupMemberStatus.Accepted)
+                                        {
+                                            <form asp-action="RemoveMember" method="post" class="d-inline">
+                                                @Html.AntiForgeryToken()
+                                                <input type="hidden" name="memberId" value="@member.Id" />
+                                                <input type="hidden" name="groupId" value="@group.Id" />
+                                                <button type="submit" class="btn btn-sm btn-outline-danger"
+                                                        title="Remove from group"
+                                                        data-confirm="Remove @member.Student?.FullName from @group.Name?">
+                                                    <i class="bi bi-person-dash"></i>
+                                                </button>
+                                            </form>
+                                        }
+                                    </td>
+                                }
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+            @if (group.PendingInviteCount > 0)
+            {
+                <div class="card-footer small text-warning-emphasis">
+                    <i class="bi bi-hourglass-split me-1"></i>
+                    @group.PendingInviteCount invitation(s) still unanswered — the group cannot apply
+                    until everyone has replied.
+                </div>
+            }
+        </div>
+
+        @if (Model.Requests.Count > 0)
+        {
+            <div class="card">
+                <div class="card-header"><i class="bi bi-send me-2"></i>Applications from this group</div>
+                <ul class="list-group list-group-flush">
+                    @foreach (var request in Model.Requests)
+                    {
+                        <li class="list-group-item">
+                            <div class="d-flex flex-wrap justify-content-between align-items-start gap-2">
+                                <div>
+                                    <div class="fw-semibold">
+                                        Room @request.Room?.RoomNumber
+                                        <span class="text-muted fw-normal small">
+                                            (@request.BedsRequested bed(s))
+                                        </span>
+                                    </div>
+                                    <div class="small text-muted">
+                                        Submitted @request.SubmittedAt.ToLocalTime().ToString("dd MMM yyyy HH:mm")
+                                        &middot; score @request.PriorityScore.ToString("0.00")
+                                    </div>
+                                    @if (!string.IsNullOrWhiteSpace(request.DecisionNote))
+                                    {
+                                        <div class="shms-timeline-note text-muted mt-1">@request.DecisionNote</div>
+                                    }
+                                </div>
+                                <div class="text-end">
+                                    <span class="badge @request.StatusBadgeClass">@request.Status</span>
+                                    <div class="mt-1">
+                                        <a class="btn btn-sm btn-outline-secondary"
+                                           asp-controller="Rooms" asp-action="Details"
+                                           asp-route-id="@request.RoomId">Rank list</a>
+                                    </div>
+                                </div>
+                            </div>
+                        </li>
+                    }
+                </ul>
+            </div>
+        }
+    </div>
+
+    <div class="col-lg-5">
+        @if (Model.ViewerIsLeader)
+        {
+            if (isLive)
+            {
+                <div class="card mb-3">
+                    <div class="card-header"><i class="bi bi-person-plus me-2"></i>Invite a member</div>
+                    <div class="card-body">
+                        @if (invitesLeft == 0)
+                        {
+                            <p class="small text-muted mb-0">
+                                You have used all @group.TargetSize slot(s). Remove someone or raise the
+                                target size to invite more people.
+                            </p>
+                        }
+                        else
+                        {
+                            <form asp-action="Invite" asp-route-id="@group.Id" method="post">
+                                @Html.AntiForgeryToken()
+                                <label for="inviteStudentId" class="form-label small">Student ID</label>
+                                <div class="input-group">
+                                    <span class="input-group-text"><i class="bi bi-hash"></i></span>
+                                    <input id="inviteStudentId" name="inviteStudentId" class="form-control"
+                                           maxlength="30" placeholder="e.g. CSE-2021-004" required />
+                                    <button type="submit" class="btn btn-primary">Invite</button>
+                                </div>
+                                <div class="form-text">
+                                    @invitesLeft slot(s) left. The student must have a completed profile.
+                                </div>
+                            </form>
+                        }
+                    </div>
+                </div>
+            }
+
+            <div class="card mb-3">
+                <div class="card-header"><i class="bi bi-send-check me-2"></i>Apply for a room</div>
+                <div class="card-body">
+                    @if (Model.EligibleRooms.Count > 0)
+                    {
+                        <form asp-controller="Applications" asp-action="ApplyGroup" method="get">
+                            <input type="hidden" name="groupId" value="@group.Id" />
+                            <label for="roomId" class="form-label small">
+                                Rooms with @group.AcceptedCount free bed(s)
+                            </label>
+                            <select id="roomId" name="roomId" class="form-select mb-2">
+                                @foreach (var room in Model.EligibleRooms)
+                                {
+                                    <option value="@room.Id">
+                                        Room @room.RoomNumber — floor @room.Floor,
+                                        @room.AvailableBeds of @room.Capacity free
+                                    </option>
+                                }
+                            </select>
+                            <button type="submit" class="btn btn-primary w-100 fw-semibold">
+                                <i class="bi bi-arrow-right me-1"></i>Continue
+                            </button>
+                        </form>
+                    }
+                    else if (!string.IsNullOrWhiteSpace(Model.ApplyBlockReason))
+                    {
+                        <div class="alert alert-light border small mb-0">
+                            <i class="bi bi-info-circle me-1"></i>@Model.ApplyBlockReason
+                        </div>
+                    }
+                    else
+                    {
+                        <p class="small text-muted mb-0">
+                            This group cannot apply right now.
+                        </p>
+                    }
+                </div>
+            </div>
+
+            if (isLive)
+            {
+                <div class="card border-danger">
+                    <div class="card-body">
+                        <h2 class="h6">Disband group</h2>
+                        <p class="small text-muted">
+                            This cancels any pending application and releases every member to join
+                            another group.
+                        </p>
+                        <form asp-action="Disband" asp-route-id="@group.Id" method="post">
+                            @Html.AntiForgeryToken()
+                            <button type="submit" class="btn btn-outline-danger btn-sm"
+                                    data-confirm="Disband @group.Name? This cannot be undone.">
+                                <i class="bi bi-x-circle me-1"></i>Disband
+                            </button>
+                        </form>
+                    </div>
+                </div>
+            }
+        }
+        else
+        {
+            <div class="card mb-3">
+                <div class="card-header"><i class="bi bi-person-check me-2"></i>My membership</div>
+                <div class="card-body">
+                    <p class="mb-2">
+                        Status:
+                        <span class="badge @(Model.ViewerMembership?.StatusBadgeClass ?? "bg-secondary")">
+                            @(Model.ViewerMembership?.Status.ToString() ?? "—")
+                        </span>
+                    </p>
+
+                    @if (Model.ViewerMembership?.Status == GroupMemberStatus.Invited)
+                    {
+                        <div class="d-flex gap-2">
+                            <form asp-action="Respond" method="post">
+                                @Html.AntiForgeryToken()
+                                <input type="hidden" name="memberId" value="@Model.ViewerMembership.Id" />
+                                <input type="hidden" name="accept" value="true" />
+                                <button type="submit" class="btn btn-sm btn-success">Accept invitation</button>
+                            </form>
+                            <form asp-action="Respond" method="post">
+                                @Html.AntiForgeryToken()
+                                <input type="hidden" name="memberId" value="@Model.ViewerMembership.Id" />
+                                <input type="hidden" name="accept" value="false" />
+                                <button type="submit" class="btn btn-sm btn-outline-danger">Decline</button>
+                            </form>
+                        </div>
+                    }
+                    else if (Model.ViewerMembership?.Status == GroupMemberStatus.Accepted && isLive)
+                    {
+                        <form asp-action="Leave" asp-route-id="@group.Id" method="post">
+                            @Html.AntiForgeryToken()
+                            <button type="submit" class="btn btn-sm btn-outline-danger"
+                                    data-confirm="Leave @group.Name?">
+                                <i class="bi bi-box-arrow-left me-1"></i>Leave group
+                            </button>
+                        </form>
+                    }
+                    else
+                    {
+                        <p class="small text-muted mb-0">No action available.</p>
+                    }
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card-body small text-muted">
+                    <i class="bi bi-info-circle me-1"></i>
+                    Only the leader can invite members or submit the group's application.
+                </div>
+            </div>
+        }
+    </div>
+</div>

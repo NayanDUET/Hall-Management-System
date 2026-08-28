@@ -1,0 +1,159 @@
+@model RoomEditViewModel
+@{
+    ViewData["Title"] = Model.IsNew ? "New Room" : $"Edit Room {Model.RoomNumber}";
+    var roomTypes = Enum.GetValues<RoomType>();
+}
+
+<nav aria-label="breadcrumb">
+    <ol class="breadcrumb small">
+        <li class="breadcrumb-item"><a asp-action="Manage">Manage rooms</a></li>
+        <li class="breadcrumb-item active" aria-current="page">
+            @(Model.IsNew ? "New room" : $"Room {Model.RoomNumber}")
+        </li>
+    </ol>
+</nav>
+
+<div class="row g-4">
+    <div class="col-lg-8">
+        <div class="card">
+            <div class="card-header">
+                <i class="bi bi-@(Model.IsNew ? "plus-square" : "pencil-square") me-2"></i>
+                @(Model.IsNew ? "Add a room" : $"Edit room {Model.RoomNumber}")
+            </div>
+            <div class="card-body">
+                <form asp-action="Save" method="post" novalidate>
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" asp-for="Id" />
+                    <input type="hidden" asp-for="OccupiedBeds" />
+
+                    <div asp-validation-summary="ModelOnly" class="alert alert-danger small" role="alert"></div>
+
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label asp-for="HallId" class="form-label"></label>
+                            <select asp-for="HallId" class="form-select">
+                                @foreach (var hall in Model.Halls)
+                                {
+                                    <option value="@hall.Id" selected="@(Model.HallId == hall.Id)">
+                                        @hall.Name (@hall.Code)
+                                    </option>
+                                }
+                            </select>
+                            <span asp-validation-for="HallId" class="text-danger small"></span>
+                        </div>
+
+                        <div class="col-md-3">
+                            <label asp-for="RoomNumber" class="form-label"></label>
+                            <input asp-for="RoomNumber" class="form-control" placeholder="e.g. 204" />
+                            <span asp-validation-for="RoomNumber" class="text-danger small"></span>
+                        </div>
+
+                        <div class="col-md-3">
+                            <label asp-for="Floor" class="form-label"></label>
+                            <input asp-for="Floor" class="form-control" type="number" min="0" max="50" />
+                            <span asp-validation-for="Floor" class="text-danger small"></span>
+                        </div>
+
+                        <div class="col-md-4">
+                            <label asp-for="RoomType" class="form-label"></label>
+                            <select asp-for="RoomType" class="form-select">
+                                @foreach (var t in roomTypes)
+                                {
+                                    <option value="@t" selected="@(Model.RoomType == t)">
+                                        @t (@((int)t) bed@((int)t == 1 ? "" : "s"))
+                                    </option>
+                                }
+                            </select>
+                            <span asp-validation-for="RoomType" class="text-danger small"></span>
+                        </div>
+
+                        <div class="col-md-4">
+                            <label asp-for="Capacity" class="form-label"></label>
+                            <input asp-for="Capacity" class="form-control" type="number" min="1" max="20" />
+                            <span asp-validation-for="Capacity" class="text-danger small"></span>
+                            <div class="form-text">
+                                Picking a room type fills this in; override it for irregular rooms.
+                            </div>
+                        </div>
+
+                        <div class="col-md-4">
+                            <label asp-for="MonthlyRent" class="form-label"></label>
+                            <input asp-for="MonthlyRent" class="form-control" type="number" step="0.01" min="0" />
+                            <span asp-validation-for="MonthlyRent" class="text-danger small"></span>
+                        </div>
+
+                        <div class="col-12">
+                            <label asp-for="Description" class="form-label"></label>
+                            <textarea asp-for="Description" class="form-control" rows="2"
+                                      placeholder="Anything applicants should know about this room"></textarea>
+                            <span asp-validation-for="Description" class="text-danger small"></span>
+                        </div>
+
+                        <div class="col-md-4">
+                            <div class="form-check">
+                                <input asp-for="HasAttachedBathroom" class="form-check-input" />
+                                <label asp-for="HasAttachedBathroom" class="form-check-label"></label>
+                            </div>
+                        </div>
+
+                        <div class="col-md-4">
+                            <div class="form-check">
+                                <input asp-for="HasBalcony" class="form-check-input" />
+                                <label asp-for="HasBalcony" class="form-check-label"></label>
+                            </div>
+                        </div>
+
+                        <div class="col-md-4">
+                            <div class="form-check">
+                                <input asp-for="IsActive" class="form-check-input" />
+                                <label asp-for="IsActive" class="form-check-label"></label>
+                            </div>
+                            <div class="form-text">Closed rooms stay visible but cannot be applied for.</div>
+                        </div>
+                    </div>
+
+                    <div class="d-flex gap-2 mt-4">
+                        <button type="submit" class="btn btn-primary fw-semibold">
+                            <i class="bi bi-check2 me-1"></i>@(Model.IsNew ? "Create room" : "Save changes")
+                        </button>
+                        <a class="btn btn-outline-secondary" asp-action="Manage">Cancel</a>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-4">
+        @if (!Model.IsNew)
+        {
+            <div class="card mb-3">
+                <div class="card-header"><i class="bi bi-people me-2"></i>Occupancy</div>
+                <div class="card-body">
+                    <div class="fs-4 fw-semibold mb-1">@Model.OccupiedBeds bed(s) occupied</div>
+                    <p class="small text-muted mb-3">
+                        Capacity cannot be set below the number of occupied beds. Release beds from the
+                        occupancy register first.
+                    </p>
+                    <div class="d-flex gap-2 flex-wrap">
+                        <a class="btn btn-sm btn-outline-primary"
+                           asp-action="Details" asp-route-id="@Model.Id">Public page</a>
+                        <a class="btn btn-sm btn-outline-secondary"
+                           asp-controller="Admin" asp-action="Allocations">Occupancy register</a>
+                    </div>
+                </div>
+            </div>
+        }
+
+        <div class="card">
+            <div class="card-body small text-muted">
+                <i class="bi bi-info-circle me-1"></i>
+                Room numbers must be unique within a hall. Rooms are never deleted, because
+                allocations and complaints refer to them — close a room instead.
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

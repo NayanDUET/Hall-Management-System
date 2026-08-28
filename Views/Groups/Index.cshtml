@@ -1,0 +1,198 @@
+@model GroupIndexViewModel
+@{
+    ViewData["Title"] = "My Groups";
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-3">
+    <div>
+        <h1 class="h4 mb-1">My groups</h1>
+        <p class="text-muted small mb-0">
+            Form a team for a shared room. A group's priority is the average CGPA of its accepted members.
+        </p>
+    </div>
+    @if (Model.CanCreateGroup)
+    {
+        <a class="btn btn-primary btn-sm fw-semibold" asp-action="Create">
+            <i class="bi bi-plus-lg me-1"></i>Create a group
+        </a>
+    }
+</div>
+
+@if (!Model.CanCreateGroup && !string.IsNullOrWhiteSpace(Model.CannotCreateReason))
+{
+    <div class="alert alert-light border d-flex align-items-start gap-2">
+        <i class="bi bi-info-circle mt-1"></i>
+        <div class="small">@Model.CannotCreateReason</div>
+    </div>
+}
+
+@if (Model.PendingInvitations.Count > 0)
+{
+    <div class="card border-warning mb-4">
+        <div class="card-header bg-warning-subtle">
+            <i class="bi bi-envelope-paper me-2"></i>Invitations waiting for you
+            <span class="badge bg-warning text-dark ms-1">@Model.PendingInvitations.Count</span>
+        </div>
+        <ul class="list-group list-group-flush">
+            @foreach (var invite in Model.PendingInvitations)
+            {
+                <li class="list-group-item">
+                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+                        <div>
+                            <div class="fw-semibold">@invite.Group?.Name</div>
+                            <div class="small text-muted">
+                                Invited by @invite.Group?.Leader?.FullName
+                                &middot; targets @invite.Group?.TargetSize bed(s)
+                                &middot; @invite.Group?.AcceptedCount accepted so far
+                                @if (invite.Group?.AverageCgpa is not null)
+                                {
+                                    <span> &middot; average CGPA @invite.Group.AverageCgpa.Value.ToString("0.00")</span>
+                                }
+                            </div>
+                        </div>
+                        <div class="d-flex gap-2">
+                            <form asp-action="Respond" method="post" class="d-inline">
+                                @Html.AntiForgeryToken()
+                                <input type="hidden" name="memberId" value="@invite.Id" />
+                                <input type="hidden" name="accept" value="true" />
+                                <button type="submit" class="btn btn-sm btn-success">
+                                    <i class="bi bi-check2 me-1"></i>Accept
+                                </button>
+                            </form>
+                            <form asp-action="Respond" method="post" class="d-inline">
+                                @Html.AntiForgeryToken()
+                                <input type="hidden" name="memberId" value="@invite.Id" />
+                                <input type="hidden" name="accept" value="false" />
+                                <button type="submit" class="btn btn-sm btn-outline-danger"
+                                        data-confirm="Decline the invitation to @invite.Group?.Name?">
+                                    Decline
+                                </button>
+                            </form>
+                        </div>
+                    </div>
+                </li>
+            }
+        </ul>
+    </div>
+}
+
+<div class="row g-4">
+    <div class="col-lg-6">
+        <div class="card h-100">
+            <div class="card-header"><i class="bi bi-person-badge me-2"></i>Groups I lead</div>
+            <div class="card-body p-0">
+                @if (Model.LedGroups.Count == 0)
+                {
+                    <div class="shms-empty">
+                        <i class="bi bi-people"></i>
+                        <p class="mb-1">You are not leading a group.</p>
+                        @if (Model.CanCreateGroup)
+                        {
+                            <a class="btn btn-sm btn-primary" asp-action="Create">Create one</a>
+                        }
+                    </div>
+                }
+                else
+                {
+                    <ul class="list-group list-group-flush">
+                        @foreach (var group in Model.LedGroups)
+                        {
+                            <li class="list-group-item">
+                                <div class="d-flex justify-content-between align-items-start gap-2">
+                                    <div>
+                                        <a class="fw-semibold text-decoration-none"
+                                           asp-action="Details" asp-route-id="@group.Id">@group.Name</a>
+                                        <div class="small text-muted">
+                                            @group.AcceptedCount of @group.TargetSize bed(s) confirmed
+                                            @if (group.PendingInviteCount > 0)
+                                            {
+                                                <span class="text-warning-emphasis">
+                                                    &middot; @group.PendingInviteCount awaiting reply
+                                                </span>
+                                            }
+                                        </div>
+                                        <div class="small text-muted">
+                                            Average CGPA:
+                                            <strong>@(group.AverageCgpa?.ToString("0.00") ?? "—")</strong>
+                                        </div>
+                                    </div>
+                                    <div class="text-end">
+                                        <span class="badge @group.StatusBadgeClass">@group.Status</span>
+                                        @if (group.CanApply)
+                                        {
+                                            <div class="small text-success mt-1">
+                                                <i class="bi bi-check-circle"></i> Ready to apply
+                                            </div>
+                                        }
+                                    </div>
+                                </div>
+                            </li>
+                        }
+                    </ul>
+                }
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-6">
+        <div class="card h-100">
+            <div class="card-header"><i class="bi bi-people me-2"></i>Groups I belong to</div>
+            <div class="card-body p-0">
+                @if (Model.MemberGroups.Count == 0)
+                {
+                    <div class="shms-empty">
+                        <i class="bi bi-person-plus"></i>
+                        <p class="mb-0">No group memberships yet.</p>
+                    </div>
+                }
+                else
+                {
+                    <ul class="list-group list-group-flush">
+                        @foreach (var group in Model.MemberGroups)
+                        {
+                            <li class="list-group-item">
+                                <div class="d-flex justify-content-between align-items-start gap-2">
+                                    <div>
+                                        <a class="fw-semibold text-decoration-none"
+                                           asp-action="Details" asp-route-id="@group.Id">@group.Name</a>
+                                        <div class="small text-muted">
+                                            Led by @group.Leader?.FullName
+                                            &middot; @group.AcceptedCount member(s)
+                                        </div>
+                                        <div class="small text-muted">
+                                            Average CGPA:
+                                            <strong>@(group.AverageCgpa?.ToString("0.00") ?? "—")</strong>
+                                        </div>
+                                    </div>
+                                    <div class="text-end">
+                                        <span class="badge @group.StatusBadgeClass">@group.Status</span>
+                                        @if (group.Status is GroupStatus.Forming or GroupStatus.Ready)
+                                        {
+                                            <form asp-action="Leave" asp-route-id="@group.Id" method="post"
+                                                  class="mt-1">
+                                                @Html.AntiForgeryToken()
+                                                <button type="submit" class="btn btn-sm btn-outline-danger"
+                                                        data-confirm="Leave @group.Name?">
+                                                    Leave
+                                                </button>
+                                            </form>
+                                        }
+                                    </div>
+                                </div>
+                            </li>
+                        }
+                    </ul>
+                }
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="card mt-4">
+    <div class="card-body small text-muted">
+        <i class="bi bi-lightbulb me-1"></i>
+        <strong>Why group up?</strong> A request that fills more beds is ranked above a smaller one,
+        so a full group of four beats four individuals competing for the same quad. Every invitation
+        must be answered before the leader can apply.
+    </div>
+</div>

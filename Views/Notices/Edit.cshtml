@@ -1,0 +1,105 @@
+@model NoticeEditViewModel
+@{
+    ViewData["Title"] = Model.IsNew ? "New Notice" : "Edit Notice";
+    var categories = Enum.GetValues<NoticeCategory>();
+}
+
+<nav aria-label="breadcrumb">
+    <ol class="breadcrumb small">
+        <li class="breadcrumb-item"><a asp-action="Index">Notice board</a></li>
+        <li class="breadcrumb-item active" aria-current="page">
+            @(Model.IsNew ? "New notice" : "Edit notice")
+        </li>
+    </ol>
+</nav>
+
+<div class="row g-4">
+    <div class="col-lg-8">
+        <div class="card">
+            <div class="card-header">
+                <i class="bi bi-megaphone me-2"></i>@(Model.IsNew ? "Compose a notice" : "Edit notice")
+            </div>
+            <div class="card-body">
+                <form asp-action="Save" method="post" novalidate>
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" asp-for="Id" />
+
+                    <div asp-validation-summary="ModelOnly" class="alert alert-danger small" role="alert"></div>
+
+                    <div class="mb-3">
+                        <label asp-for="Title" class="form-label"></label>
+                        <input asp-for="Title" class="form-control"
+                               placeholder="e.g. Allocation results for the spring intake" />
+                        <span asp-validation-for="Title" class="text-danger small"></span>
+                    </div>
+
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label asp-for="Category" class="form-label"></label>
+                            <select asp-for="Category" class="form-select">
+                                @foreach (var c in categories)
+                                {
+                                    <option value="@c" selected="@(Model.Category == c)">@c</option>
+                                }
+                            </select>
+                            <span asp-validation-for="Category" class="text-danger small"></span>
+                        </div>
+
+                        <div class="col-md-6">
+                            <label asp-for="ExpiresAt" class="form-label"></label>
+                            <input asp-for="ExpiresAt" class="form-control" type="date" />
+                            <span asp-validation-for="ExpiresAt" class="text-danger small"></span>
+                            <div class="form-text">Leave blank for a notice that never expires.</div>
+                        </div>
+                    </div>
+
+                    <div class="mb-3 mt-3">
+                        <label asp-for="Content" class="form-label"></label>
+                        <textarea asp-for="Content" class="form-control" rows="12"></textarea>
+                        <span asp-validation-for="Content" class="text-danger small"></span>
+                        <div class="form-text">Line breaks are preserved on the board.</div>
+                    </div>
+
+                    <div class="form-check">
+                        <input asp-for="IsPinned" class="form-check-input" />
+                        <label asp-for="IsPinned" class="form-check-label"></label>
+                    </div>
+
+                    <div class="form-check mb-3">
+                        <input asp-for="IsPublished" class="form-check-input" />
+                        <label asp-for="IsPublished" class="form-check-label"></label>
+                    </div>
+
+                    <div class="d-flex gap-2">
+                        <button type="submit" class="btn btn-primary fw-semibold">
+                            <i class="bi bi-check2 me-1"></i>@(Model.IsNew ? "Post notice" : "Save changes")
+                        </button>
+                        <a class="btn btn-outline-secondary" asp-action="Index">Cancel</a>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-4">
+        <div class="card">
+            <div class="card-header"><i class="bi bi-info-circle me-2"></i>Notes</div>
+            <div class="card-body small">
+                <p>
+                    Unpublished notices are drafts — only the hall office can see them. Publishing a
+                    draft sets its date to now, so it appears at the top of the board.
+                </p>
+                <p>
+                    Pinned notices stay above everything else regardless of date; use it sparingly.
+                </p>
+                <p class="mb-0 text-muted">
+                    Expired notices disappear from the public board but remain visible to you.
+                </p>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

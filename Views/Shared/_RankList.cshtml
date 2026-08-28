@@ -1,0 +1,95 @@
+@model IReadOnlyList<RankedApplicantViewModel>
+@{
+    var showEmpty = Model is null || Model.Count == 0;
+}
+
+@if (showEmpty)
+{
+    <div class="shms-empty">
+        <i class="bi bi-list-ol"></i>
+        <p class="mb-0">No pending applications for this room yet.</p>
+        <p class="small mb-0">The first application will appear here immediately.</p>
+    </div>
+}
+else
+{
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0 shms-table-tight">
+            <thead class="table-light">
+                <tr>
+                    <th scope="col" style="width: 4.5rem;">Rank</th>
+                    <th scope="col">Applicant(s)</th>
+                    <th scope="col" class="text-center">Type</th>
+                    <th scope="col" class="text-center">Beds</th>
+                    <th scope="col" class="text-end">Priority Score</th>
+                    <th scope="col" class="text-end d-none d-md-table-cell">Applied</th>
+                </tr>
+            </thead>
+            <tbody>
+            @foreach (var applicant in Model)
+            {
+                var rowId = $"rank-members-{applicant.RequestId}";
+                <tr class="@(applicant.IsViewer ? "shms-rank-you" : null)">
+                    <td>
+                        <span class="badge @applicant.PositionBadgeClass shms-rank-position">
+                            #@applicant.Position
+                        </span>
+                    </td>
+                    <td>
+                        <div class="fw-semibold">
+                            @applicant.ApplicantNames
+                            @if (applicant.IsViewer)
+                            {
+                                <span class="badge bg-warning text-dark ms-1">You</span>
+                            }
+                        </div>
+                        @if (applicant.IsGroup && applicant.Members.Count > 0)
+                        {
+                            <button class="btn btn-link btn-sm p-0 text-decoration-none"
+                                    type="button" data-bs-toggle="collapse"
+                                    data-bs-target="#@rowId" aria-expanded="false"
+                                    aria-controls="@rowId">
+                                <i class="bi bi-chevron-down me-1"></i>Show the CGPAs behind this average
+                            </button>
+                            <div class="collapse" id="@rowId">
+                                <ul class="list-unstyled small mt-2 mb-0">
+                                    @foreach (var member in applicant.Members)
+                                    {
+                                        <li class="d-flex justify-content-between border-bottom py-1">
+                                            <span>
+                                                @member.Name
+                                                @if (member.IsLeader)
+                                                {
+                                                    <span class="badge bg-secondary ms-1">Leader</span>
+                                                }
+                                                @if (!string.IsNullOrWhiteSpace(member.Department))
+                                                {
+                                                    <span class="text-muted"> — @member.Department</span>
+                                                }
+                                            </span>
+                                            <span class="shms-num fw-semibold">@member.Cgpa.ToString("0.00")</span>
+                                        </li>
+                                    }
+                                </ul>
+                            </div>
+                        }
+                    </td>
+                    <td class="text-center">
+                        <span class="badge @applicant.TypeBadgeClass">@applicant.TypeLabel</span>
+                    </td>
+                    <td class="text-center shms-num">@applicant.BedsRequested</td>
+                    <td class="text-end">
+                        <span class="fw-semibold shms-num">@applicant.PriorityScore.ToString("0.00")</span>
+                        <div class="text-muted small">
+                            @(applicant.IsGroup ? "avg CGPA" : "CGPA")
+                        </div>
+                    </td>
+                    <td class="text-end small text-muted d-none d-md-table-cell">
+                        @applicant.SubmittedAt.ToLocalTime().ToString("dd MMM yyyy, HH:mm")
+                    </td>
+                </tr>
+            }
+            </tbody>
+        </table>
+    </div>
+}

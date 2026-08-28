@@ -1,0 +1,306 @@
+@model AdminDashboardViewModel
+@{
+    ViewData["Title"] = "Provost Dashboard";
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-3">
+    <div>
+        <h1 class="h4 mb-1">Provost dashboard</h1>
+        <p class="text-muted small mb-0">
+            @(Model.Hall?.Name ?? "Hall") — incoming requests, ranked automatically.
+        </p>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+        <a class="btn btn-outline-secondary btn-sm" asp-controller="Rooms" asp-action="Manage">
+            <i class="bi bi-grid-3x3-gap me-1"></i>Rooms
+        </a>
+        <a class="btn btn-outline-secondary btn-sm" asp-action="AssignManually">
+            <i class="bi bi-person-plus me-1"></i>Assign a bed
+        </a>
+        <a class="btn btn-outline-secondary btn-sm" asp-controller="Notices" asp-action="Create">
+            <i class="bi bi-megaphone me-1"></i>Post a notice
+        </a>
+    </div>
+</div>
+
+<div class="row g-3 mb-4">
+    <div class="col-6 col-lg-2">
+        <div class="shms-stat">
+            <div class="shms-stat-value">@Model.PendingRequestCount</div>
+            <div class="shms-stat-label">Pending requests</div>
+        </div>
+    </div>
+    <div class="col-6 col-lg-2">
+        <div class="shms-stat">
+            <div class="shms-stat-value">@Model.FreeBeds</div>
+            <div class="shms-stat-label">Free beds</div>
+        </div>
+    </div>
+    <div class="col-6 col-lg-2">
+        <div class="shms-stat">
+            <div class="shms-stat-value">@Model.OccupancyPercent%</div>
+            <div class="shms-stat-label">Occupancy</div>
+        </div>
+    </div>
+    <div class="col-6 col-lg-2">
+        <a class="text-decoration-none" asp-action="Students">
+            <div class="shms-stat">
+                <div class="shms-stat-value">@Model.HousedStudentCount<span class="fs-6 text-muted">/@Model.StudentCount</span></div>
+                <div class="shms-stat-label">Students housed</div>
+            </div>
+        </a>
+    </div>
+    <div class="col-6 col-lg-2">
+        <a class="text-decoration-none" asp-controller="Complaints" asp-action="Manage">
+            <div class="shms-stat">
+                <div class="shms-stat-value @(Model.UrgentComplaintCount > 0 ? "text-danger" : null)">
+                    @Model.OpenComplaintCount
+                </div>
+                <div class="shms-stat-label">
+                    Open complaints
+                    @if (Model.UrgentComplaintCount > 0)
+                    {
+                        <span class="text-danger">(@Model.UrgentComplaintCount urgent)</span>
+                    }
+                </div>
+            </div>
+        </a>
+    </div>
+    <div class="col-6 col-lg-2">
+        <div class="shms-stat">
+            <div class="shms-stat-value">@Model.ActiveGroupCount</div>
+            <div class="shms-stat-label">Active groups</div>
+        </div>
+    </div>
+</div>
+
+<div class="alert alert-light border d-flex align-items-start gap-2">
+    <i class="bi bi-list-ol mt-1"></i>
+    <div class="small">
+        <strong>Ranking rule:</strong> @Model.RuleDescription
+        Scores are frozen at submission, so nobody can improve their position after applying.
+    </div>
+</div>
+
+<div class="card mb-4">
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <span><i class="bi bi-inbox-fill me-2"></i>Incoming requests</span>
+        <span class="badge bg-secondary">@Model.PendingRequests.Count</span>
+    </div>
+
+    @if (Model.PendingRequests.Count == 0)
+    {
+        <div class="card-body">
+            <div class="shms-empty">
+                <i class="bi bi-check2-circle"></i>
+                <p class="mb-0">No pending requests. The queue is clear.</p>
+            </div>
+        </div>
+    }
+    else
+    {
+        <div class="table-responsive">
+            <table class="table table-hover align-middle shms-table-tight mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th>#</th>
+                        <th>Room</th>
+                        <th>Applicant(s)</th>
+                        <th>Type</th>
+                        <th class="shms-num">Beds</th>
+                        <th class="shms-num">Score</th>
+                        <th class="shms-num">Room rank</th>
+                        <th>Applied</th>
+                        <th class="text-end">Decision</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var row in Model.PendingRequests)
+                    {
+                        var request = row.Request;
+
+                        <tr class="@(!row.FitsInRoom ? "table-warning" : null)">
+                            <td>
+                                <span class="badge bg-secondary">@row.GlobalPosition</span>
+                            </td>
+                            <td>
+                                <a class="fw-semibold text-decoration-none"
+                                   asp-controller="Rooms" asp-action="Details" asp-route-id="@request.RoomId">
+                                    @request.Room?.RoomNumber
+                                </a>
+                                <div class="small text-muted">
+                                    floor @request.Room?.Floor &middot; @row.RoomAvailableBeds free
+                                </div>
+                            </td>
+                            <td>
+                                <div class="small">@request.MemberSummary</div>
+                                @if (row.HasStaleSnapshot)
+                                {
+                                    <div class="small text-warning-emphasis">
+                                        <i class="bi bi-exclamation-triangle me-1"></i>CGPA changed since applying
+                                    </div>
+                                }
+                            </td>
+                            <td>
+                                <span class="badge @request.TypeBadgeClass">@request.TypeLabel</span>
+                            </td>
+                            <td class="shms-num">@request.BedsRequested</td>
+                            <td class="shms-num fw-semibold">@request.PriorityScore.ToString("0.00")</td>
+                            <td class="shms-num">
+                                @if (row.IsTopForRoom)
+                                {
+                                    <span class="badge bg-success">1st</span>
+                                }
+                                else
+                                {
+                                    <span class="text-muted">@row.RoomPosition</span>
+                                }
+                            </td>
+                            <td class="small text-muted">
+                                @request.SubmittedAt.ToLocalTime().ToString("dd MMM HH:mm")
+                            </td>
+                            <td class="text-end text-nowrap">
+                                <a class="btn btn-sm btn-outline-secondary"
+                                   asp-action="RequestDetails" asp-route-id="@request.Id">Review</a>
+
+                                @if (row.FitsInRoom)
+                                {
+                                    <form asp-action="Approve" asp-route-id="@request.Id" method="post"
+                                          class="d-inline">
+                                        @Html.AntiForgeryToken()
+                                        <button type="submit" class="btn btn-sm btn-success"
+                                                data-confirm="Approve this request and assign @request.BedsRequested bed(s) in room @request.Room?.RoomNumber?">
+                                            <i class="bi bi-check2"></i>
+                                        </button>
+                                    </form>
+                                }
+                                else
+                                {
+                                    <button type="button" class="btn btn-sm btn-success" disabled
+                                            title="Only @row.RoomAvailableBeds bed(s) free">
+                                        <i class="bi bi-check2"></i>
+                                    </button>
+                                }
+
+                                <form asp-action="Reject" asp-route-id="@request.Id" method="post"
+                                      class="d-inline">
+                                    @Html.AntiForgeryToken()
+                                    <button type="submit" class="btn btn-sm btn-outline-danger"
+                                            data-confirm="Reject this request?">
+                                        <i class="bi bi-x-lg"></i>
+                                    </button>
+                                </form>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        <div class="card-footer small text-muted">
+            Approving a request assigns every member to the room, updates occupancy, and
+            automatically closes competing requests those beds can no longer satisfy.
+            Highlighted rows no longer fit the room.
+        </div>
+    }
+</div>
+
+<div class="row g-4">
+    <div class="col-lg-6">
+        <div class="card h-100">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <span><i class="bi bi-chat-square-text me-2"></i>Complaints needing attention</span>
+                <a class="btn btn-sm btn-outline-secondary"
+                   asp-controller="Complaints" asp-action="Manage">All</a>
+            </div>
+            <div class="card-body p-0">
+                @if (Model.RecentComplaints.Count == 0)
+                {
+                    <div class="shms-empty">
+                        <i class="bi bi-emoji-smile"></i>
+                        <p class="mb-0">Nothing open.</p>
+                    </div>
+                }
+                else
+                {
+                    <ul class="list-group list-group-flush">
+                        @foreach (var complaint in Model.RecentComplaints)
+                        {
+                            <li class="list-group-item">
+                                <div class="d-flex justify-content-between align-items-start gap-2">
+                                    <div>
+                                        <a class="fw-semibold text-decoration-none"
+                                           asp-controller="Complaints" asp-action="Details"
+                                           asp-route-id="@complaint.Id">@complaint.Title</a>
+                                        <div class="small text-muted">
+                                            @complaint.AuthorDisplayName
+                                            @if (complaint.Room is not null)
+                                            {
+                                                <span> &middot; room @complaint.Room.RoomNumber</span>
+                                            }
+                                            &middot; @complaint.AgeInDays day(s) old
+                                        </div>
+                                    </div>
+                                    <div class="text-end">
+                                        <span class="badge @complaint.PriorityBadgeClass">@complaint.Priority</span>
+                                        <div class="mt-1">
+                                            <span class="badge @complaint.StatusBadgeClass">@complaint.Status</span>
+                                        </div>
+                                    </div>
+                                </div>
+                            </li>
+                        }
+                    </ul>
+                }
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-6">
+        <div class="card h-100">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <span><i class="bi bi-clock-history me-2"></i>Recent decisions</span>
+                <a class="btn btn-sm btn-outline-secondary" asp-action="Allocations">Occupancy</a>
+            </div>
+            <div class="card-body p-0">
+                @if (Model.RecentDecisions.Count == 0)
+                {
+                    <div class="shms-empty">
+                        <i class="bi bi-hourglass"></i>
+                        <p class="mb-0">No decisions yet.</p>
+                    </div>
+                }
+                else
+                {
+                    <ul class="list-group list-group-flush">
+                        @foreach (var decision in Model.RecentDecisions)
+                        {
+                            <li class="list-group-item">
+                                <div class="d-flex justify-content-between align-items-start gap-2">
+                                    <div>
+                                        <div class="fw-semibold small">
+                                            Room @decision.Room?.RoomNumber — @decision.MemberSummary
+                                        </div>
+                                        <div class="small text-muted">
+                                            @decision.TypeLabel
+                                            &middot; score @decision.PriorityScore.ToString("0.00")
+                                            @if (decision.DecidedBy is not null)
+                                            {
+                                                <span> &middot; by @decision.DecidedBy.FullName</span>
+                                            }
+                                        </div>
+                                    </div>
+                                    <div class="text-end">
+                                        <span class="badge @decision.StatusBadgeClass">@decision.Status</span>
+                                        <div class="small text-muted mt-1">
+                                            @(decision.DecisionAt?.ToLocalTime().ToString("dd MMM") ?? "—")
+                                        </div>
+                                    </div>
+                                </div>
+                            </li>
+                        }
+                    </ul>
+                }
+            </div>
+        </div>
+    </div>
+</div>

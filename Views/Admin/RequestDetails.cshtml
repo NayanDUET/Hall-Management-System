@@ -1,0 +1,304 @@
+@model RequestReviewViewModel
+@{
+    var request = Model.Request;
+    var room = Model.Room;
+    ViewData["Title"] = $"Request #{request.Id} — Room {room.RoomNumber}";
+
+    var members = request.Members
+        .OrderByDescending(m => m.IsLeader)
+        .ThenByDescending(m => m.CgpaSnapshot)
+        .ToList();
+
+    var staleMembers = members
+        .Where(m => m.Student?.CGPA is not null && m.Student.CGPA!.Value != m.CgpaSnapshot)
+        .ToList();
+}
+
+<nav aria-label="breadcrumb">
+    <ol class="breadcrumb small">
+        <li class="breadcrumb-item"><a asp-action="Dashboard">Dashboard</a></li>
+        <li class="breadcrumb-item active" aria-current="page">Request #@request.Id</li>
+    </ol>
+</nav>
+
+<div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-3">
+    <div>
+        <h1 class="h4 mb-1">
+            Room @room.RoomNumber
+            <span class="badge @request.TypeBadgeClass align-middle">@request.TypeLabel</span>
+            <span class="badge @request.StatusBadgeClass align-middle">@request.Status</span>
+        </h1>
+        <p class="text-muted small mb-0">
+            @room.Hall?.Name &middot; floor @room.Floor &middot; @room.FullLabel
+            &middot; @Model.RoomAvailableBeds of @room.Capacity bed(s) free
+        </p>
+    </div>
+    <a class="btn btn-outline-secondary btn-sm" asp-controller="Rooms" asp-action="Details" asp-route-id="@room.Id">
+        <i class="bi bi-box-arrow-up-right me-1"></i>Public room page
+    </a>
+</div>
+
+<div class="row g-4">
+    <div class="col-lg-7">
+        <div class="card mb-4">
+            <div class="card-header">
+                <i class="bi bi-people me-2"></i>
+                Applicant@(request.IsGroupRequest ? "s" : "")
+                @if (request.IsGroupRequest && request.StudentGroup is not null)
+                {
+                    <span class="text-muted small">— group &ldquo;@request.StudentGroup.Name&rdquo;</span>
+                }
+            </div>
+            <div class="table-responsive">
+                <table class="table align-middle shms-table-tight mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Name</th>
+                            <th>Student ID</th>
+                            <th>Department</th>
+                            <th class="shms-num">Sem.</th>
+                            <th class="shms-num">CGPA at apply</th>
+                            <th class="shms-num">CGPA now</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var member in members)
+                        {
+                            var currentCgpa = member.Student?.CGPA;
+                            var drifted = currentCgpa.HasValue && currentCgpa.Value != member.CgpaSnapshot;
+
+                            <tr>
+                                <td>
+                                    <span class="fw-semibold">@(member.Student?.FullName ?? "Unknown")</span>
+                                    @if (member.IsLeader && request.IsGroupRequest)
+                                    {
+                                        <span class="badge bg-secondary ms-1">Leader</span>
+                                    }
+                                    @if (member.Student is not null && !member.Student.IsActive)
+                                    {
+                                        <span class="badge bg-dark ms-1">Deactivated</span>
+                                    }
+                                </td>
+                                <td class="small">@(member.Student?.StudentId ?? "—")</td>
+                                <td class="small">@(member.DepartmentSnapshot ?? member.Student?.Department ?? "—")</td>
+                                <td class="shms-num">@(member.SemesterSnapshot?.ToString() ?? "—")</td>
+                                <td class="shms-num fw-semibold">@member.CgpaSnapshot.ToString("0.00")</td>
+                                <td class="shms-num @(drifted ? "text-warning-emphasis fw-semibold" : "text-muted")">
+                                    @(currentCgpa.HasValue ? currentCgpa.Value.ToString("0.00") : "—")
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                    <tfoot class="table-light">
+                        <tr>
+                            <th colspan="4" class="text-end">Priority score used for ranking</th>
+                            <th class="shms-num">@request.PriorityScore.ToString("0.00")</th>
+                            <th></th>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+            <div class="card-footer small text-muted">
+                @if (request.IsGroupRequest)
+                {
+                    <span>
+                        Group score is the average of the member CGPAs frozen when the leader applied
+                        (@request.BedsRequested member@(request.BedsRequested == 1 ? "" : "s")).
+                    </span>
+                }
+                else
+                {
+                    <span>Individual score is the applicant's CGPA frozen at submission.</span>
+                }
+            </div>
+        </div>
+
+        @if (staleMembers.Count > 0)
+        {
+            <div class="alert alert-warning small">
+                <i class="bi bi-exclamation-triangle me-1"></i>
+                <strong>CGPA changed after submission.</strong>
+                The queue position was decided using the frozen figure, which is deliberate — editing a
+                profile cannot move anyone up the list. Affected:
+                @(string.Join(", ", staleMembers.Select(m => m.Student?.FullName ?? "unknown")))
+            </div>
+        }
+
+        @if (!string.IsNullOrWhiteSpace(request.ApplicantNote))
+        {
+            <div class="card mb-4">
+                <div class="card-header"><i class="bi bi-chat-left-quote me-2"></i>Note from the applicant</div>
+                <div class="card-body">
+                    <p class="mb-0" style="white-space: pre-wrap;">@request.ApplicantNote</p>
+                </div>
+            </div>
+        }
+
+        <div class="card mb-4">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <span><i class="bi bi-list-ol me-2"></i>Queue for room @room.RoomNumber</span>
+                <span class="badge bg-secondary">@Model.RoomQueue.Count</span>
+            </div>
+            <div class="card-body p-0">
+                <partial name="_RankList" model="Model.RoomQueue" />
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-5">
+        <div class="card mb-4">
+            <div class="card-header"><i class="bi bi-gavel me-2"></i>Decision</div>
+            <div class="card-body">
+                @if (Model.CanApprove)
+                {
+                    <p class="small text-muted">
+                        Approving assigns @request.BedsRequested bed(s) in room @room.RoomNumber,
+                        updates occupancy immediately, and closes competing requests that these beds
+                        can no longer satisfy.
+                    </p>
+                }
+                else
+                {
+                    <div class="alert alert-secondary small mb-3">
+                        <i class="bi bi-slash-circle me-1"></i>
+                        @(Model.CannotApproveReason ?? "This request cannot be approved right now.")
+                    </div>
+                }
+
+                @if (request.IsPending)
+                {
+                    <div class="mb-3">
+                        <label for="decisionNote" class="form-label small">Decision note (optional)</label>
+                        <textarea id="decisionNote" class="form-control" rows="3" maxlength="500"
+                                  placeholder="Shared with the applicant — e.g. why the request was refused."></textarea>
+                        <div class="form-text">
+                            Attached to whichever action you take below.
+                        </div>
+                    </div>
+
+                    <div class="d-grid gap-2">
+                        @if (Model.CanApprove)
+                        {
+                            <form asp-action="Approve" asp-route-id="@request.Id" method="post"
+                                  id="approveForm">
+                                @Html.AntiForgeryToken()
+                                <input type="hidden" name="decisionNote" data-mirror="#decisionNote" />
+                                <button type="submit" class="btn btn-success w-100 fw-semibold"
+                                        data-confirm="Approve and assign @request.BedsRequested bed(s) in room @room.RoomNumber? This cannot be undone from here — you would have to release the beds.">
+                                    <i class="bi bi-check2-circle me-1"></i>Approve &amp; assign
+                                </button>
+                            </form>
+                        }
+
+                        <form asp-action="Reject" asp-route-id="@request.Id" method="post" id="rejectForm">
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="decisionNote" data-mirror="#decisionNote" />
+                            <button type="submit" class="btn btn-outline-danger w-100"
+                                    data-confirm="Reject this request?">
+                                <i class="bi bi-x-circle me-1"></i>Reject
+                            </button>
+                        </form>
+
+                        <a class="btn btn-outline-secondary" asp-action="Dashboard">Back to the queue</a>
+                    </div>
+                }
+                else
+                {
+                    <dl class="row small mb-0">
+                        <dt class="col-5">Outcome</dt>
+                        <dd class="col-7">
+                            <span class="badge @request.StatusBadgeClass">@request.Status</span>
+                        </dd>
+
+                        <dt class="col-5">Decided</dt>
+                        <dd class="col-7">
+                            @(request.DecisionAt.HasValue
+                                ? request.DecisionAt.Value.ToLocalTime().ToString("dd MMM yyyy HH:mm")
+                                : "—")
+                        </dd>
+
+                        <dt class="col-5">By</dt>
+                        <dd class="col-7">@(request.DecidedBy?.FullName ?? "System")</dd>
+
+                        @if (!string.IsNullOrWhiteSpace(request.DecisionNote))
+                        {
+                            <dt class="col-5">Note</dt>
+                            <dd class="col-7" style="white-space: pre-wrap;">@request.DecisionNote</dd>
+                        }
+                    </dl>
+
+                    <a class="btn btn-outline-secondary btn-sm mt-3" asp-action="Dashboard">
+                        Back to the queue
+                    </a>
+                }
+            </div>
+        </div>
+
+        <div class="card mb-4">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <span><i class="bi bi-house-door me-2"></i>Current residents</span>
+                <span class="badge bg-secondary">@Model.CurrentResidents.Count / @room.Capacity</span>
+            </div>
+            <div class="card-body p-0">
+                @if (Model.CurrentResidents.Count == 0)
+                {
+                    <div class="shms-empty">
+                        <i class="bi bi-door-open"></i>
+                        <p class="mb-0">The room is empty.</p>
+                    </div>
+                }
+                else
+                {
+                    <ul class="list-group list-group-flush">
+                        @foreach (var resident in Model.CurrentResidents)
+                        {
+                            <li class="list-group-item d-flex justify-content-between align-items-center">
+                                <div>
+                                    <div class="fw-semibold small">@resident.Student?.FullName</div>
+                                    <div class="small text-muted">
+                                        @resident.Student?.StudentId
+                                        &middot; since @resident.AllocatedOn.ToLocalTime().ToString("dd MMM yyyy")
+                                    </div>
+                                </div>
+                                <span class="badge bg-light text-dark">@resident.DaysOccupied d</span>
+                            </li>
+                        }
+                    </ul>
+                }
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-header"><i class="bi bi-info-circle me-2"></i>Submission</div>
+            <div class="card-body">
+                <dl class="row small mb-0">
+                    <dt class="col-5">Request</dt>
+                    <dd class="col-7">#@request.Id</dd>
+
+                    <dt class="col-5">Submitted</dt>
+                    <dd class="col-7">@request.SubmittedAt.ToLocalTime().ToString("dd MMM yyyy HH:mm")</dd>
+
+                    <dt class="col-5">Submitted by</dt>
+                    <dd class="col-7">@(request.RequestedBy?.FullName ?? "—")</dd>
+
+                    <dt class="col-5">Beds needed</dt>
+                    <dd class="col-7">@request.BedsRequested</dd>
+
+                    <dt class="col-5">Beds free</dt>
+                    <dd class="col-7">@Model.RoomAvailableBeds</dd>
+                </dl>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        // The two decision forms share one note box; copy its value into whichever form submits.
+        document.querySelectorAll('input[data-mirror]').forEach(function (input) {
+            var source = document.querySelector(input.dataset.mirror);
+            if (!source) { return; }
+            input.form.addEventListener('submit', function () { input.value = source.value; });
+        });
+    </script>
+}

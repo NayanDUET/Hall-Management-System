@@ -1,0 +1,83 @@
+@model CreateGroupViewModel
+@{
+    ViewData["Title"] = "Create a Group";
+}
+
+<nav aria-label="breadcrumb">
+    <ol class="breadcrumb small">
+        <li class="breadcrumb-item"><a asp-action="Index">My groups</a></li>
+        <li class="breadcrumb-item active" aria-current="page">Create</li>
+    </ol>
+</nav>
+
+<div class="row g-4">
+    <div class="col-lg-7">
+        <div class="card">
+            <div class="card-header"><i class="bi bi-people-fill me-2"></i>Create a group</div>
+            <div class="card-body">
+                <form asp-action="Create" method="post" novalidate>
+                    @Html.AntiForgeryToken()
+                    <div asp-validation-summary="ModelOnly" class="alert alert-danger small" role="alert"></div>
+
+                    <div class="mb-3">
+                        <label asp-for="Name" class="form-label"></label>
+                        <input asp-for="Name" class="form-control" placeholder="e.g. Block C Quad" />
+                        <span asp-validation-for="Name" class="text-danger small"></span>
+                        <div class="form-text">Other students see this name on their invitation.</div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label asp-for="TargetSize" class="form-label"></label>
+                        <input asp-for="TargetSize" class="form-control" type="number" min="2" max="20" />
+                        <span asp-validation-for="TargetSize" class="text-danger small"></span>
+                        <div class="form-text">
+                            Including you. You can invite up to this many people in total.
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label asp-for="Note" class="form-label"></label>
+                        <textarea asp-for="Note" class="form-control" rows="2"
+                                  placeholder="Optional — anything your group wants the provost to know"></textarea>
+                        <span asp-validation-for="Note" class="text-danger small"></span>
+                    </div>
+
+                    <div class="d-flex gap-2">
+                        <button type="submit" class="btn btn-primary fw-semibold">
+                            <i class="bi bi-check2 me-1"></i>Create group
+                        </button>
+                        <a class="btn btn-outline-secondary" asp-action="Index">Cancel</a>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-5">
+        <div class="card">
+            <div class="card-header"><i class="bi bi-signpost-split me-2"></i>What happens next</div>
+            <div class="card-body">
+                <ol class="small ps-3 mb-0">
+                    <li class="mb-2">
+                        You become the leader and the first confirmed member automatically.
+                    </li>
+                    <li class="mb-2">
+                        Invite peers by their <strong>Student ID</strong> from the group page.
+                    </li>
+                    <li class="mb-2">
+                        Once every invitation has been answered and at least two members have accepted,
+                        you can apply for any open room with enough free beds.
+                    </li>
+                    <li>
+                        The group's priority score is the <strong>average CGPA</strong> of its accepted
+                        members, frozen at the moment you apply.
+                    </li>
+                </ol>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

@@ -1,0 +1,25 @@
+@model ErrorViewModel
+@{
+    ViewData["Title"] = "Error";
+}
+
+<div class="row justify-content-center">
+    <div class="col-lg-7 text-center py-5">
+        <i class="bi bi-exclamation-octagon text-danger" style="font-size: 3.5rem;"></i>
+        <h1 class="h3 mt-3">Something went wrong</h1>
+        <p class="text-muted">
+            The request could not be completed. Nothing has been changed — you can go back and try again.
+        </p>
+
+        @if (Model.ShowRequestId)
+        {
+            <p class="small text-muted">
+                Reference for the hall office: <code>@Model.RequestId</code>
+            </p>
+        }
+
+        <a class="btn btn-primary mt-2" asp-controller="Home" asp-action="Index">
+            <i class="bi bi-house me-1"></i>Back to home
+        </a>
+    </div>
+</div>

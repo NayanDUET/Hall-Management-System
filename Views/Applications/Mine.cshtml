@@ -1,0 +1,153 @@
+@model MyRequestsViewModel
+@{
+    ViewData["Title"] = "My Applications";
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-3">
+    <div>
+        <h1 class="h4 mb-1">My applications</h1>
+        <p class="text-muted small mb-0">
+            Live queue positions, updated every time someone applies or the provost decides.
+        </p>
+    </div>
+    <a class="btn btn-outline-primary btn-sm" asp-controller="Rooms" asp-action="Index">
+        <i class="bi bi-grid me-1"></i>Room directory
+    </a>
+</div>
+
+@if (Model.IsHoused && Model.CurrentAllocation is not null)
+{
+    <div class="alert alert-success d-flex flex-wrap align-items-center gap-2">
+        <i class="bi bi-house-check-fill"></i>
+        <div class="flex-grow-1">
+            You have been allocated <strong>room @Model.CurrentAllocation.Room?.RoomNumber</strong>
+            in @Model.CurrentAllocation.Room?.Hall?.Name since
+            @Model.CurrentAllocation.AllocatedOn.ToLocalTime().ToString("dd MMM yyyy").
+        </div>
+        <a class="btn btn-sm btn-outline-success"
+           asp-controller="Rooms" asp-action="Details" asp-route-id="@Model.CurrentAllocation.RoomId">
+            View room
+        </a>
+    </div>
+}
+
+<div class="alert alert-light border d-flex align-items-start gap-2">
+    <i class="bi bi-list-ol mt-1"></i>
+    <div class="small"><strong>Ranking rule:</strong> @Model.RuleDescription</div>
+</div>
+
+@if (Model.Requests.Count == 0)
+{
+    <div class="card">
+        <div class="card-body shms-empty">
+            <i class="bi bi-inbox"></i>
+            <p class="mb-1">You have not applied for a room yet.</p>
+            <a class="btn btn-sm btn-primary" asp-controller="Rooms" asp-action="Index">
+                Browse available rooms
+            </a>
+        </div>
+    </div>
+}
+else
+{
+    <div class="row g-3">
+        @foreach (var row in Model.Requests)
+        {
+            var request = row.Request;
+
+            <div class="col-12">
+                <div class="card">
+                    <div class="card-body">
+                        <div class="d-flex flex-wrap justify-content-between align-items-start gap-3">
+                            <div class="flex-grow-1">
+                                <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+                                    <h2 class="h5 mb-0">
+                                        Room @request.Room?.RoomNumber
+                                    </h2>
+                                    <span class="badge @request.StatusBadgeClass">@request.Status</span>
+                                    <span class="badge @request.TypeBadgeClass">@request.TypeLabel</span>
+                                </div>
+                                <div class="small text-muted">
+                                    @request.Room?.Hall?.Name
+                                    &middot; floor @request.Room?.Floor
+                                    &middot; @request.Room?.RoomType
+                                </div>
+                                <div class="small text-muted">
+                                    Submitted @request.SubmittedAt.ToLocalTime().ToString("dd MMM yyyy HH:mm")
+                                    &middot; frozen score <strong>@request.PriorityScore.ToString("0.00")</strong>
+                                    &middot; @request.BedsRequested bed(s)
+                                </div>
+
+                                @if (request.IsGroupRequest)
+                                {
+                                    <div class="small mt-2">
+                                        <span class="text-muted">Members:</span> @request.MemberSummary
+                                    </div>
+                                }
+
+                                @if (!string.IsNullOrWhiteSpace(request.ApplicantNote))
+                                {
+                                    <div class="shms-timeline-note small text-muted mt-2">
+                                        <i class="bi bi-chat-left-text me-1"></i>@request.ApplicantNote
+                                    </div>
+                                }
+
+                                @if (!string.IsNullOrWhiteSpace(request.DecisionNote))
+                                {
+                                    <div class="shms-timeline-note small mt-2">
+                                        <i class="bi bi-reply me-1"></i>
+                                        <strong>Provost:</strong> @request.DecisionNote
+                                    </div>
+                                }
+
+                                @if (request.Status == RequestStatus.Superseded)
+                                {
+                                    <div class="small text-muted mt-2">
+                                        <i class="bi bi-info-circle me-1"></i>
+                                        This request was closed automatically because the beds it asked
+                                        for were filled by another decision.
+                                    </div>
+                                }
+                            </div>
+
+                            <div class="text-center flex-shrink-0" style="min-width: 8rem;">
+                                @if (row.RankPosition.HasValue)
+                                {
+                                    <div class="shms-rank-position">#@row.RankPosition</div>
+                                    <div class="small text-muted">
+                                        of @row.Competitors in this room's queue
+                                    </div>
+                                }
+                                else if (request.DecisionAt.HasValue)
+                                {
+                                    <div class="small text-muted">
+                                        Decided<br />
+                                        @request.DecisionAt.Value.ToLocalTime().ToString("dd MMM yyyy")
+                                    </div>
+                                }
+
+                                <div class="d-grid gap-2 mt-2">
+                                    <a class="btn btn-sm btn-outline-primary"
+                                       asp-controller="Rooms" asp-action="Details"
+                                       asp-route-id="@request.RoomId">
+                                        Rank list
+                                    </a>
+                                    @if (row.CanWithdraw)
+                                    {
+                                        <form asp-action="Cancel" asp-route-id="@request.Id" method="post">
+                                            @Html.AntiForgeryToken()
+                                            <button type="submit" class="btn btn-sm btn-outline-danger w-100"
+                                                    data-confirm="Withdraw your application for room @request.Room?.RoomNumber?">
+                                                Withdraw
+                                            </button>
+                                        </form>
+                                    }
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        }
+    </div>
+}

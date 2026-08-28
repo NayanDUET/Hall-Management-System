@@ -1,0 +1,173 @@
+@model ComplaintDetailsViewModel
+@{
+    var complaint = Model.Complaint;
+    ViewData["Title"] = $"Complaint #{complaint.Id}";
+    var statuses = Enum.GetValues<ComplaintStatus>();
+    var priorities = Enum.GetValues<ComplaintPriority>();
+    var respondedAt = complaint.UpdatedAt ?? complaint.ResolvedAt;
+}
+
+<nav aria-label="breadcrumb">
+    <ol class="breadcrumb small">
+        <li class="breadcrumb-item">
+            @if (Model.CanRespond)
+            {
+                <a asp-action="Manage">Complaint queue</a>
+            }
+            else
+            {
+                <a asp-action="Index">Complaint box</a>
+            }
+        </li>
+        <li class="breadcrumb-item active" aria-current="page">#@complaint.Id</li>
+    </ol>
+</nav>
+
+<div class="row g-4">
+    <div class="col-lg-7">
+        <div class="card">
+            <div class="card-body">
+                <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-2">
+                    <h1 class="h4 mb-0">@complaint.Title</h1>
+                    <div class="text-end">
+                        <span class="badge @complaint.StatusBadgeClass">@complaint.Status</span>
+                        <span class="badge @complaint.PriorityBadgeClass">@complaint.Priority</span>
+                    </div>
+                </div>
+
+                <div class="small text-muted mb-3">
+                    #@complaint.Id
+                    &middot; @complaint.Category
+                    &middot; filed @complaint.SubmittedAt.ToLocalTime().ToString("dd MMM yyyy HH:mm")
+                    @if (Model.CanRespond)
+                    {
+                        <span> &middot; by @complaint.AuthorDisplayName</span>
+                        if (!complaint.IsAnonymous && !string.IsNullOrWhiteSpace(complaint.Student?.StudentId))
+                        {
+                            <span> (@(complaint.Student!.StudentId))</span>
+                        }
+                    }
+                    @if (complaint.Room is not null)
+                    {
+                        <span>
+                            &middot; room
+                            <a asp-controller="Rooms" asp-action="Details" asp-route-id="@complaint.RoomId">
+                                @complaint.Room.RoomNumber
+                            </a>
+                        </span>
+                    }
+                </div>
+
+                <p style="white-space: pre-wrap;">@complaint.Description</p>
+
+                @if (!string.IsNullOrWhiteSpace(complaint.AdminResponse))
+                {
+                    <div class="alert alert-success">
+                        <div class="fw-semibold mb-1">
+                            <i class="bi bi-reply me-1"></i>Response from the hall office
+                        </div>
+                        <div style="white-space: pre-wrap;">@complaint.AdminResponse</div>
+                        <div class="small text-muted mt-2">
+                            @if (complaint.ResolvedBy is not null)
+                            {
+                                <span>@complaint.ResolvedBy.FullName &middot; </span>
+                            }
+                            @(respondedAt.HasValue
+                                ? respondedAt.Value.ToLocalTime().ToString("dd MMM yyyy HH:mm")
+                                : string.Empty)
+                        </div>
+                    </div>
+                }
+                else if (!Model.CanRespond)
+                {
+                    <div class="alert alert-light border small mb-0">
+                        <i class="bi bi-hourglass-split me-1"></i>
+                        No response yet. The hall office has had this for @complaint.AgeInDays day(s).
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-5">
+        @if (Model.CanRespond)
+        {
+            <div class="card mb-3">
+                <div class="card-header"><i class="bi bi-tools me-2"></i>Triage</div>
+                <div class="card-body">
+                    <form asp-action="Respond" asp-route-id="@complaint.Id" method="post" novalidate>
+                        @Html.AntiForgeryToken()
+                        <div asp-validation-summary="ModelOnly" class="alert alert-danger small" role="alert"></div>
+
+                        <div class="mb-3">
+                            <label asp-for="Status" class="form-label"></label>
+                            <select asp-for="Status" class="form-select">
+                                @foreach (var s in statuses)
+                                {
+                                    <option value="@s" selected="@(Model.Status == s)">@s</option>
+                                }
+                            </select>
+                        </div>
+
+                        <div class="mb-3">
+                            <label asp-for="Priority" class="form-label"></label>
+                            <select asp-for="Priority" class="form-select">
+                                @foreach (var p in priorities)
+                                {
+                                    <option value="@p" selected="@(Model.Priority == p)">@p</option>
+                                }
+                            </select>
+                        </div>
+
+                        <div class="mb-3">
+                            <label asp-for="AdminResponse" class="form-label"></label>
+                            <textarea asp-for="AdminResponse" class="form-control" rows="5"
+                                      placeholder="What has been done, or what the student should expect"></textarea>
+                            <span asp-validation-for="AdminResponse" class="text-danger small"></span>
+                        </div>
+
+                        <button type="submit" class="btn btn-primary fw-semibold w-100">
+                            <i class="bi bi-check2 me-1"></i>Save and notify
+                        </button>
+                    </form>
+                </div>
+            </div>
+        }
+
+        <div class="card">
+            <div class="card-header"><i class="bi bi-clock-history me-2"></i>Timeline</div>
+            <ul class="list-group list-group-flush small">
+                <li class="list-group-item">
+                    <span class="text-muted">Filed</span><br />
+                    @complaint.SubmittedAt.ToLocalTime().ToString("dd MMM yyyy HH:mm")
+                </li>
+                @if (complaint.UpdatedAt.HasValue)
+                {
+                    <li class="list-group-item">
+                        <span class="text-muted">Last updated</span><br />
+                        @complaint.UpdatedAt.Value.ToLocalTime().ToString("dd MMM yyyy HH:mm")
+                    </li>
+                }
+                @if (complaint.ResolvedAt.HasValue)
+                {
+                    <li class="list-group-item">
+                        <span class="text-muted">Resolved</span><br />
+                        @complaint.ResolvedAt.Value.ToLocalTime().ToString("dd MMM yyyy HH:mm")
+                        @if (complaint.ResolvedBy is not null)
+                        {
+                            <span class="text-muted"> by @complaint.ResolvedBy.FullName</span>
+                        }
+                    </li>
+                }
+                <li class="list-group-item">
+                    <span class="text-muted">Age</span><br />
+                    @complaint.AgeInDays day(s)
+                </li>
+            </ul>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

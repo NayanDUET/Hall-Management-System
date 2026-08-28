@@ -1,0 +1,107 @@
+@{
+    ViewData["Title"] = "About";
+}
+
+<div class="row justify-content-center">
+    <div class="col-lg-9">
+        <h1 class="h3 mb-3">About the Smart Hall Management System</h1>
+
+        <div class="card mb-4">
+            <div class="card-body">
+                <p>
+                    Hall seats have traditionally been handed out by hand, and that process is hard to
+                    audit. Two students with the same result can get very different outcomes, and
+                    nobody outside the office can see why. This system replaces that with a single
+                    public queue per room, ordered by a rule that is written down and applied
+                    identically to everyone.
+                </p>
+                <p class="mb-0">
+                    Everything a student needs to check a decision is on the site: the rooms, their
+                    current occupants, the pending applications for each room, the CGPA behind each
+                    application, and the resulting queue position.
+                </p>
+            </div>
+        </div>
+
+        <h2 class="h5 mb-3">The ranking rule</h2>
+        <div class="card mb-4">
+            <div class="card-body">
+                <p>Pending applications for a room are ordered by three keys, in order:</p>
+                <ol class="mb-3">
+                    <li class="mb-2">
+                        <strong>Beds filled, highest first.</strong> A group of four applying for a
+                        four-seat room ranks above a pair, which ranks above a single applicant. This
+                        keeps rooms from being left half-empty by piecemeal allocation.
+                    </li>
+                    <li class="mb-2">
+                        <strong>CGPA, highest first.</strong> Among applications of the same size,
+                        merit decides. A group's score is the mean CGPA of its accepted members —
+                        the sum of the members' CGPAs divided by the number of members.
+                    </li>
+                    <li>
+                        <strong>Submission time, earliest first.</strong> A tie-break, so the order is
+                        always fully determined and never arbitrary.
+                    </li>
+                </ol>
+                <div class="alert alert-light border mb-0">
+                    <strong>Scores are frozen at submission.</strong> The CGPA recorded on an
+                    application is the CGPA that was on file at the moment it was submitted. Editing a
+                    profile afterwards cannot move an application up a published queue.
+                </div>
+            </div>
+        </div>
+
+        <h2 class="h5 mb-3">What each role can do</h2>
+        <div class="row g-3 mb-4">
+            <div class="col-md-6">
+                <div class="card h-100">
+                    <div class="card-header"><i class="bi bi-mortarboard me-2"></i>Student</div>
+                    <div class="card-body small">
+                        <ul class="mb-0 ps-3">
+                            <li>Maintain a profile with department, semester and CGPA.</li>
+                            <li>Browse every room and see who lives there.</li>
+                            <li>Apply for a vacant or partially filled room.</li>
+                            <li>Form a group, invite peers by student ID, and apply together.</li>
+                            <li>Track queue position, and withdraw an application.</li>
+                            <li>File complaints and read hall notices.</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-6">
+                <div class="card h-100">
+                    <div class="card-header"><i class="bi bi-shield-lock me-2"></i>Hall Provost</div>
+                    <div class="card-body small">
+                        <ul class="mb-0 ps-3">
+                            <li>Land on a ranked feed of every incoming request.</li>
+                            <li>Review the room, the applicants and their CGPAs before deciding.</li>
+                            <li>Approve — which assigns the beds and clears conflicting requests.</li>
+                            <li>Reject, with a note back to the applicant.</li>
+                            <li>Manage rooms, release beds, and assign directly when needed.</li>
+                            <li>Triage complaints and publish notices.</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <h2 class="h5 mb-3">What happens when a request is approved</h2>
+        <div class="card">
+            <div class="card-body">
+                <p>Approval is a single atomic step. In one transaction the system:</p>
+                <ol class="mb-0">
+                    <li>Creates an active bed record for every applicant on the request.</li>
+                    <li>Marks the request approved and stamps it with the deciding provost.</li>
+                    <li>
+                        Supersedes any other pending request involving those students — they have a
+                        room now, so their other bids are moot.
+                    </li>
+                    <li>
+                        Supersedes pending requests for the same room that no longer fit in the beds
+                        that remain.
+                    </li>
+                </ol>
+            </div>
+        </div>
+    </div>
+</div>
