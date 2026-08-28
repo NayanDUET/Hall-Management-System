@@ -1,0 +1,242 @@
+@model RoomDetailsViewModel
+@{
+    ViewData["Title"] = $"Room {Model.Room.RoomNumber}";
+}
+
+<nav aria-label="breadcrumb">
+    <ol class="breadcrumb small">
+        <li class="breadcrumb-item"><a asp-action="Index">Room directory</a></li>
+        <li class="breadcrumb-item active" aria-current="page">Room @Model.Room.RoomNumber</li>
+    </ol>
+</nav>
+
+<div class="card mb-4">
+    <div class="card-body">
+        <div class="d-flex flex-wrap justify-content-between align-items-start gap-3">
+            <div>
+                <h1 class="h3 mb-1">
+                    Room @Model.Room.RoomNumber
+                    <span class="badge @Model.Room.OccupancyBadgeClass align-middle fs-6">
+                        @Model.Room.OccupancyState
+                    </span>
+                </h1>
+                <p class="text-muted mb-2">
+                    @Model.Room.Hall?.Name &middot; Floor @Model.Room.Floor &middot;
+                    @Model.Room.RoomType (@Model.Room.Capacity bed@(Model.Room.Capacity == 1 ? "" : "s"))
+                </p>
+                <div class="d-flex flex-wrap gap-1 small">
+                    @if (Model.Room.HasAttachedBathroom)
+                    {
+                        <span class="badge bg-light text-dark border">
+                            <i class="bi bi-droplet me-1"></i>Attached bathroom
+                        </span>
+                    }
+                    @if (Model.Room.HasBalcony)
+                    {
+                        <span class="badge bg-light text-dark border">
+                            <i class="bi bi-sun me-1"></i>Balcony
+                        </span>
+                    }
+                    @if (Model.Room.MonthlyRent > 0)
+                    {
+                        <span class="badge bg-light text-dark border">
+                            @Model.Room.MonthlyRent.ToString("0") per month
+                        </span>
+                    }
+                    @if (Model.Room.SupportsGroupApplication)
+                    {
+                        <span class="badge bg-light text-dark border">
+                            <i class="bi bi-people me-1"></i>Group applications accepted
+                        </span>
+                    }
+                </div>
+                @if (!string.IsNullOrWhiteSpace(Model.Room.Description))
+                {
+                    <p class="small text-muted mt-2 mb-0">@Model.Room.Description</p>
+                }
+            </div>
+
+            <div class="text-center">
+                <div class="display-6 fw-bold">
+                    @Model.Room.AvailableBeds<span class="text-muted fs-5">/@Model.Room.Capacity</span>
+                </div>
+                <div class="small text-muted mb-2">beds free</div>
+                <span class="shms-beds">
+                    @for (var i = 0; i < Model.Room.Capacity; i++)
+                    {
+                        <span class="shms-bed @(i < Model.Room.OccupiedBeds ? "filled" : null)"></span>
+                    }
+                </span>
+            </div>
+        </div>
+
+        <hr />
+
+        @if (Model.ViewerLivesHere)
+        {
+            <div class="alert alert-success mb-0">
+                <i class="bi bi-house-check me-1"></i>This is your room.
+            </div>
+        }
+        else if (Model.CanApplyIndividually || Model.CanApplyAsGroup)
+        {
+            <div class="row g-3">
+                @if (Model.CanApplyIndividually)
+                {
+                    <div class="col-md-6">
+                        <form asp-controller="Applications" asp-action="ApplyIndividual" method="post">
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="RoomId" value="@Model.Room.Id" />
+                            <label for="individualNote" class="form-label small fw-semibold">
+                                Apply on your own — one bed
+                            </label>
+                            <textarea id="individualNote" name="Note" class="form-control form-control-sm mb-2"
+                                      rows="2" maxlength="500"
+                                      placeholder="Optional message to the provost"></textarea>
+                            <button type="submit" class="btn btn-primary w-100 fw-semibold"
+                                    data-confirm="Submit an individual application for room @Model.Room.RoomNumber? Your name and CGPA will appear on this room's public rank list.">
+                                <i class="bi bi-person-plus me-1"></i>Apply for one bed
+                            </button>
+                        </form>
+                    </div>
+                }
+                @if (Model.CanApplyAsGroup && Model.EligibleGroupId.HasValue)
+                {
+                    <div class="col-md-6">
+                        <div class="border rounded p-3 h-100 d-flex flex-column">
+                            <div class="small fw-semibold mb-1">
+                                Apply as a group — @Model.EligibleGroupSize beds
+                            </div>
+                            <p class="small text-muted flex-grow-1 mb-2">
+                                Your group <strong>@Model.EligibleGroupName</strong> fits here. Group
+                                applications rank above smaller ones because they fill more beds.
+                            </p>
+                            <a class="btn btn-outline-primary w-100 fw-semibold"
+                               asp-controller="Applications" asp-action="ApplyGroup"
+                               asp-route-groupId="@Model.EligibleGroupId"
+                               asp-route-roomId="@Model.Room.Id">
+                                <i class="bi bi-people me-1"></i>Apply with my group
+                            </a>
+                        </div>
+                    </div>
+                }
+            </div>
+        }
+        else if (!string.IsNullOrWhiteSpace(Model.BlockReason))
+        {
+            <div class="alert alert-@(Model.ViewerHasPendingRequest ? "info" : "secondary") mb-0 d-flex flex-wrap align-items-center gap-2">
+                <i class="bi bi-info-circle"></i>
+                <span class="flex-grow-1">@Model.BlockReason</span>
+                @if (!Model.IsAuthenticated)
+                {
+                    <a class="btn btn-sm btn-primary"
+                       asp-controller="Account" asp-action="Login"
+                       asp-route-returnUrl="@Url.Action("Details", "Rooms", new { id = Model.Room.Id })">
+                        Sign in
+                    </a>
+                }
+                else if (Model.ViewerHasPendingRequest)
+                {
+                    <a class="btn btn-sm btn-outline-primary"
+                       asp-controller="Applications" asp-action="Mine">My applications</a>
+                }
+            </div>
+        }
+    </div>
+</div>
+
+<div class="row g-4">
+    <div class="col-lg-7">
+        <div class="card h-100">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <span><i class="bi bi-list-ol me-2"></i>Rank priority list</span>
+                <span class="badge bg-secondary">@Model.RankedApplicants.Count pending</span>
+            </div>
+            <div class="card-body pb-0">
+                <p class="small text-muted">
+                    <i class="bi bi-info-circle me-1"></i>@Model.RuleDescription
+                </p>
+            </div>
+            <partial name="_RankList" model="Model.RankedApplicants" />
+            <div class="card-footer small text-muted">
+                Scores were frozen when each application was submitted, so this order cannot be changed
+                by editing a profile later.
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-5">
+        <div class="card mb-4">
+            <div class="card-header">
+                <i class="bi bi-people-fill me-2"></i>Current residents
+                <span class="badge bg-secondary ms-1">@Model.Residents.Count</span>
+            </div>
+            <div class="card-body p-0">
+                @if (Model.Residents.Count == 0)
+                {
+                    <div class="shms-empty">
+                        <i class="bi bi-door-open"></i>
+                        <p class="mb-0">This room is empty.</p>
+                    </div>
+                }
+                else
+                {
+                    <ul class="list-group list-group-flush">
+                        @foreach (var resident in Model.Residents)
+                        {
+                            <li class="list-group-item">
+                                <div class="d-flex justify-content-between align-items-start">
+                                    <div>
+                                        <div class="fw-semibold">@resident.Student?.FullName</div>
+                                        <div class="small text-muted">
+                                            @resident.Student?.StudentId
+                                            @if (!string.IsNullOrWhiteSpace(resident.Student?.Department))
+                                            {
+                                                <span> &middot; @resident.Student.Department</span>
+                                            }
+                                        </div>
+                                    </div>
+                                    <div class="text-end small text-muted">
+                                        since @resident.AllocatedOn.ToLocalTime().ToString("dd MMM yyyy")
+                                    </div>
+                                </div>
+                            </li>
+                        }
+                    </ul>
+                }
+            </div>
+        </div>
+
+        @if (Model.DecidedRequests.Count > 0)
+        {
+            <div class="card">
+                <div class="card-header"><i class="bi bi-clock-history me-2"></i>Recent decisions</div>
+                <ul class="list-group list-group-flush">
+                    @foreach (var decided in Model.DecidedRequests)
+                    {
+                        <li class="list-group-item small">
+                            <div class="d-flex justify-content-between align-items-start gap-2">
+                                <div>
+                                    <div class="fw-semibold">@decided.MemberSummary</div>
+                                    <div class="text-muted">
+                                        @decided.TypeLabel &middot; score @decided.PriorityScore.ToString("0.00")
+                                    </div>
+                                    @if (!string.IsNullOrWhiteSpace(decided.DecisionNote))
+                                    {
+                                        <div class="shms-timeline-note text-muted mt-1">@decided.DecisionNote</div>
+                                    }
+                                </div>
+                                <div class="text-end flex-shrink-0">
+                                    <span class="badge @decided.StatusBadgeClass">@decided.Status</span>
+                                    <div class="text-muted mt-1">
+                                        @(decided.DecisionAt?.ToLocalTime().ToString("dd MMM") ?? "—")
+                                    </div>
+                                </div>
+                            </div>
+                        </li>
+                    }
+                </ul>
+            </div>
+        }
+    </div>
+</div>

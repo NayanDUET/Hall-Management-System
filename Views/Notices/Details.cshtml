@@ -1,0 +1,84 @@
+@model Notice
+@{
+    ViewData["Title"] = Model.Title;
+    var isAdmin = User.Identity?.IsAuthenticated == true && User.IsInRole(Roles.Admin);
+}
+
+<nav aria-label="breadcrumb">
+    <ol class="breadcrumb small">
+        <li class="breadcrumb-item"><a asp-action="Index">Notice board</a></li>
+        <li class="breadcrumb-item active" aria-current="page">@Model.Title</li>
+    </ol>
+</nav>
+
+<div class="row justify-content-center">
+    <div class="col-lg-9">
+        <article class="card">
+            <div class="card-body">
+                <div class="d-flex flex-wrap justify-content-between align-items-start gap-2">
+                    <h1 class="h4 mb-1">
+                        @if (Model.IsPinned)
+                        {
+                            <i class="bi bi-pin-angle-fill text-primary me-1" title="Pinned"></i>
+                        }
+                        @Model.Title
+                    </h1>
+                    <span class="badge @Model.CategoryBadgeClass">@Model.Category</span>
+                </div>
+
+                <div class="small text-muted mb-3">
+                    Posted @Model.PublishedAt.ToLocalTime().ToString("dd MMM yyyy HH:mm")
+                    @if (Model.CreatedBy is not null)
+                    {
+                        <span> by @Model.CreatedBy.FullName</span>
+                    }
+                    <span> &middot; @Model.ViewCount view(s)</span>
+                    @if (Model.ExpiresAt.HasValue)
+                    {
+                        <span> &middot; @(Model.IsExpired ? "expired" : "expires")
+                            @Model.ExpiresAt.Value.ToLocalTime().ToString("dd MMM yyyy")</span>
+                    }
+                </div>
+
+                @if (isAdmin && !Model.IsLive)
+                {
+                    <div class="alert alert-warning small">
+                        <i class="bi bi-eye-slash me-1"></i>
+                        This notice is not visible to students
+                        @(!Model.IsPublished ? "because it is still a draft." : "because it has expired.")
+                    </div>
+                }
+
+                <div style="white-space: pre-wrap;">@Model.Content</div>
+            </div>
+
+            <div class="card-footer d-flex flex-wrap gap-2">
+                <a class="btn btn-sm btn-outline-secondary" asp-action="Index">
+                    <i class="bi bi-arrow-left me-1"></i>Back to the board
+                </a>
+
+                @if (isAdmin)
+                {
+                    <a class="btn btn-sm btn-outline-primary" asp-action="Edit" asp-route-id="@Model.Id">
+                        <i class="bi bi-pencil me-1"></i>Edit
+                    </a>
+
+                    <form asp-action="TogglePin" asp-route-id="@Model.Id" method="post" class="d-inline">
+                        @Html.AntiForgeryToken()
+                        <button type="submit" class="btn btn-sm btn-outline-secondary">
+                            @(Model.IsPinned ? "Unpin" : "Pin to top")
+                        </button>
+                    </form>
+
+                    <form asp-action="Delete" asp-route-id="@Model.Id" method="post" class="d-inline">
+                        @Html.AntiForgeryToken()
+                        <button type="submit" class="btn btn-sm btn-outline-danger"
+                                data-confirm="Delete this notice? This cannot be undone.">
+                            <i class="bi bi-trash me-1"></i>Delete
+                        </button>
+                    </form>
+                }
+            </div>
+        </article>
+    </div>
+</div>

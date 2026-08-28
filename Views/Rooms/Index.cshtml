@@ -1,0 +1,214 @@
+@model RoomDirectoryViewModel
+@{
+    ViewData["Title"] = "Room Directory";
+    var roomTypes = Enum.GetValues<RoomType>();
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-3">
+    <div>
+        <h1 class="h4 mb-1">Room directory</h1>
+        <p class="text-muted small mb-0">
+            @(Model.Hall?.Name ?? "All halls") — every room, every occupant, every queue.
+        </p>
+    </div>
+    <div class="text-md-end small">
+        <span class="badge bg-success">Vacant</span>
+        <span class="badge bg-warning text-dark">Partially filled</span>
+        <span class="badge bg-danger">Full</span>
+        <span class="badge bg-secondary">Closed</span>
+    </div>
+</div>
+
+<div class="row g-3 mb-4">
+    <div class="col-6 col-lg-3">
+        <div class="shms-stat">
+            <div class="shms-stat-value">@Model.TotalRooms</div>
+            <div class="shms-stat-label">Rooms listed</div>
+        </div>
+    </div>
+    <div class="col-6 col-lg-3">
+        <div class="shms-stat">
+            <div class="shms-stat-value">@Model.FreeBeds</div>
+            <div class="shms-stat-label">Free beds</div>
+        </div>
+    </div>
+    <div class="col-6 col-lg-3">
+        <div class="shms-stat">
+            <div class="shms-stat-value">@Model.OccupiedBeds</div>
+            <div class="shms-stat-label">Occupied beds</div>
+        </div>
+    </div>
+    <div class="col-6 col-lg-3">
+        <div class="shms-stat">
+            <div class="shms-stat-value">@Model.OccupancyPercent%</div>
+            <div class="shms-stat-label">Occupancy</div>
+        </div>
+    </div>
+</div>
+
+<div class="alert alert-light border d-flex align-items-start gap-2">
+    <i class="bi bi-list-ol mt-1"></i>
+    <div>
+        <strong>How each room's queue is ordered:</strong>
+        <span class="small">@Model.RuleDescription</span>
+    </div>
+</div>
+
+<form asp-action="Index" method="get" class="card mb-4" data-autosubmit>
+    <div class="card-body">
+        <div class="row g-2 align-items-end">
+            <div class="col-md-3">
+                <label asp-for="Search" class="form-label small mb-1"></label>
+                <input asp-for="Search" class="form-control form-control-sm" placeholder="Room number" />
+            </div>
+            <div class="col-md-2">
+                <label asp-for="FloorFilter" class="form-label small mb-1"></label>
+                <select name="floor" class="form-select form-select-sm">
+                    <option value="">All floors</option>
+                    @foreach (var f in Model.AvailableFloors)
+                    {
+                        <option value="@f" selected="@(Model.FloorFilter == f)">Floor @f</option>
+                    }
+                </select>
+            </div>
+            <div class="col-md-3">
+                <label asp-for="TypeFilter" class="form-label small mb-1"></label>
+                <select name="type" class="form-select form-select-sm">
+                    <option value="">All types</option>
+                    @foreach (var t in roomTypes)
+                    {
+                        <option value="@t" selected="@(Model.TypeFilter == t)">
+                            @t (@((int)t) bed@((int)t == 1 ? "" : "s"))
+                        </option>
+                    }
+                </select>
+            </div>
+            <div class="col-md-2">
+                <label asp-for="AvailabilityFilter" class="form-label small mb-1"></label>
+                <select name="availability" class="form-select form-select-sm">
+                    <option value="">Any status</option>
+                    <option value="available" selected="@(Model.AvailabilityFilter == "available")">Has free beds</option>
+                    <option value="vacant" selected="@(Model.AvailabilityFilter == "vacant")">Completely vacant</option>
+                    <option value="partial" selected="@(Model.AvailabilityFilter == "partial")">Partially filled</option>
+                    <option value="full" selected="@(Model.AvailabilityFilter == "full")">Full</option>
+                </select>
+            </div>
+            <div class="col-md-2 d-flex gap-2">
+                <button type="submit" class="btn btn-sm btn-primary flex-grow-1">
+                    <i class="bi bi-funnel me-1"></i>Filter
+                </button>
+                <a class="btn btn-sm btn-outline-secondary" asp-action="Index" title="Clear filters">
+                    <i class="bi bi-x-lg"></i>
+                </a>
+            </div>
+        </div>
+    </div>
+</form>
+
+@if (Model.Rooms.Count == 0)
+{
+    <div class="card">
+        <div class="card-body shms-empty">
+            <i class="bi bi-search"></i>
+            <p class="mb-1">No rooms match these filters.</p>
+            <a class="btn btn-sm btn-outline-secondary" asp-action="Index">Clear filters</a>
+        </div>
+    </div>
+}
+else
+{
+    <div class="row g-3">
+        @foreach (var room in Model.Rooms)
+        {
+            var pending = Model.PendingCounts.TryGetValue(room.Id, out var count) ? count : 0;
+            var viewerApplied = Model.ViewerPendingRoomIds.Contains(room.Id);
+
+            <div class="col-md-6 col-xl-4">
+                <div class="card shms-room-card">
+                    <div class="card-body">
+                        <div class="d-flex justify-content-between align-items-start mb-2">
+                            <div>
+                                <h2 class="h5 mb-0">Room @room.RoomNumber</h2>
+                                <div class="small text-muted">
+                                    Floor @room.Floor &middot; @room.RoomType &middot; @room.Capacity bed@(room.Capacity == 1 ? "" : "s")
+                                </div>
+                            </div>
+                            <span class="badge @room.OccupancyBadgeClass">@room.OccupancyState</span>
+                        </div>
+
+                        <div class="d-flex align-items-center gap-2 mb-2">
+                            <span class="shms-beds">
+                                @for (var i = 0; i < room.Capacity; i++)
+                                {
+                                    <span class="shms-bed @(i < room.OccupiedBeds ? "filled" : null)"></span>
+                                }
+                            </span>
+                            <span class="small text-muted">
+                                @room.OccupiedBeds / @room.Capacity filled
+                            </span>
+                        </div>
+
+                        @if (room.CurrentResidents.Any())
+                        {
+                            <ul class="list-unstyled small mb-2">
+                                @foreach (var resident in room.CurrentResidents)
+                                {
+                                    <li>
+                                        <i class="bi bi-person-fill text-secondary me-1"></i>
+                                        @resident.Student?.FullName
+                                        @if (!string.IsNullOrWhiteSpace(resident.Student?.StudentId))
+                                        {
+                                            <span class="text-muted">(@resident.Student.StudentId)</span>
+                                        }
+                                    </li>
+                                }
+                            </ul>
+                        }
+                        else
+                        {
+                            <p class="small text-muted mb-2"><em>No residents yet.</em></p>
+                        }
+
+                        <div class="d-flex flex-wrap gap-1 mb-3 small">
+                            @if (room.HasAttachedBathroom)
+                            {
+                                <span class="badge bg-light text-dark border">
+                                    <i class="bi bi-droplet me-1"></i>Bathroom
+                                </span>
+                            }
+                            @if (room.HasBalcony)
+                            {
+                                <span class="badge bg-light text-dark border">
+                                    <i class="bi bi-sun me-1"></i>Balcony
+                                </span>
+                            }
+                            @if (room.MonthlyRent > 0)
+                            {
+                                <span class="badge bg-light text-dark border">
+                                    @room.MonthlyRent.ToString("0") / month
+                                </span>
+                            }
+                            @if (pending > 0)
+                            {
+                                <span class="badge bg-info text-dark">
+                                    <i class="bi bi-people me-1"></i>@pending in queue
+                                </span>
+                            }
+                            @if (viewerApplied)
+                            {
+                                <span class="badge bg-warning text-dark">
+                                    <i class="bi bi-check2 me-1"></i>You applied
+                                </span>
+                            }
+                        </div>
+
+                        <a class="btn btn-sm btn-outline-primary w-100"
+                           asp-action="Details" asp-route-id="@room.Id">
+                            View room &amp; rank list
+                        </a>
+                    </div>
+                </div>
+            </div>
+        }
+    </div>
+}

@@ -1,0 +1,124 @@
+@model ComplaintListViewModel
+@{
+    ViewData["Title"] = "Complaint Box";
+    var statuses = Enum.GetValues<ComplaintStatus>();
+    var categories = Enum.GetValues<ComplaintCategory>();
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-3">
+    <div>
+        <h1 class="h4 mb-1">Complaint box</h1>
+        <p class="text-muted small mb-0">
+            Report a problem with your room, the building or your living situation.
+        </p>
+    </div>
+    <a class="btn btn-primary btn-sm fw-semibold" asp-action="Create">
+        <i class="bi bi-plus-lg me-1"></i>File a complaint
+    </a>
+</div>
+
+<div class="row g-3 mb-4">
+    <div class="col-4">
+        <div class="shms-stat">
+            <div class="shms-stat-value">@Model.OpenCount</div>
+            <div class="shms-stat-label">Open</div>
+        </div>
+    </div>
+    <div class="col-4">
+        <div class="shms-stat">
+            <div class="shms-stat-value">@Model.InProgressCount</div>
+            <div class="shms-stat-label">In progress</div>
+        </div>
+    </div>
+    <div class="col-4">
+        <div class="shms-stat">
+            <div class="shms-stat-value">@Model.ResolvedCount</div>
+            <div class="shms-stat-label">Resolved</div>
+        </div>
+    </div>
+</div>
+
+<form asp-action="Index" method="get" class="card mb-3" data-autosubmit>
+    <div class="card-body">
+        <div class="row g-2 align-items-end">
+            <div class="col-md-5">
+                <label asp-for="StatusFilter" class="form-label small mb-1"></label>
+                <select name="status" class="form-select form-select-sm">
+                    <option value="">Any status</option>
+                    @foreach (var s in statuses)
+                    {
+                        <option value="@s" selected="@(Model.StatusFilter == s)">@s</option>
+                    }
+                </select>
+            </div>
+            <div class="col-md-5">
+                <label asp-for="CategoryFilter" class="form-label small mb-1"></label>
+                <select name="category" class="form-select form-select-sm">
+                    <option value="">Any category</option>
+                    @foreach (var c in categories)
+                    {
+                        <option value="@c" selected="@(Model.CategoryFilter == c)">@c</option>
+                    }
+                </select>
+            </div>
+            <div class="col-md-2 d-flex gap-2">
+                <button type="submit" class="btn btn-sm btn-primary flex-grow-1">
+                    <i class="bi bi-funnel me-1"></i>Filter
+                </button>
+                <a class="btn btn-sm btn-outline-secondary" asp-action="Index" title="Clear filters">
+                    <i class="bi bi-x-lg"></i>
+                </a>
+            </div>
+        </div>
+    </div>
+</form>
+
+@if (Model.Complaints.Count == 0)
+{
+    <div class="card">
+        <div class="card-body shms-empty">
+            <i class="bi bi-chat-square-text"></i>
+            <p class="mb-1">Nothing here.</p>
+            <a class="btn btn-sm btn-primary" asp-action="Create">File your first complaint</a>
+        </div>
+    </div>
+}
+else
+{
+    <div class="list-group">
+        @foreach (var complaint in Model.Complaints)
+        {
+            <a class="list-group-item list-group-item-action"
+               asp-action="Details" asp-route-id="@complaint.Id">
+                <div class="d-flex flex-wrap justify-content-between align-items-start gap-2">
+                    <div>
+                        <div class="fw-semibold">@complaint.Title</div>
+                        <div class="small text-muted">
+                            #@complaint.Id
+                            &middot; @complaint.Category
+                            @if (complaint.Room is not null)
+                            {
+                                <span> &middot; room @complaint.Room.RoomNumber</span>
+                            }
+                            &middot; @complaint.SubmittedAt.ToLocalTime().ToString("dd MMM yyyy")
+                            @if (complaint.IsOpen)
+                            {
+                                <span> &middot; open @complaint.AgeInDays day(s)</span>
+                            }
+                        </div>
+                        @if (!string.IsNullOrWhiteSpace(complaint.AdminResponse))
+                        {
+                            <div class="small text-success mt-1">
+                                <i class="bi bi-reply me-1"></i>The hall office has replied
+                            </div>
+                        }
+                    </div>
+                    <div class="text-end">
+                        <span class="badge @complaint.StatusBadgeClass">@complaint.Status</span>
+                        <span class="badge @complaint.PriorityBadgeClass">@complaint.Priority</span>
+                    </div>
+                </div>
+            </a>
+        }
+    </div>
+}

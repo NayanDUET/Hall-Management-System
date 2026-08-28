@@ -1,0 +1,123 @@
+@model ComplaintCreateViewModel
+@{
+    ViewData["Title"] = "File a Complaint";
+    var categories = Enum.GetValues<ComplaintCategory>();
+    var priorities = Enum.GetValues<ComplaintPriority>();
+}
+
+<nav aria-label="breadcrumb">
+    <ol class="breadcrumb small">
+        <li class="breadcrumb-item"><a asp-action="Index">Complaint box</a></li>
+        <li class="breadcrumb-item active" aria-current="page">New complaint</li>
+    </ol>
+</nav>
+
+<div class="row g-4">
+    <div class="col-lg-8">
+        <div class="card">
+            <div class="card-header"><i class="bi bi-chat-square-text me-2"></i>File a complaint</div>
+            <div class="card-body">
+                <form asp-action="Create" method="post" novalidate>
+                    @Html.AntiForgeryToken()
+                    <div asp-validation-summary="ModelOnly" class="alert alert-danger small" role="alert"></div>
+
+                    <div class="mb-3">
+                        <label asp-for="Title" class="form-label"></label>
+                        <input asp-for="Title" class="form-control"
+                               placeholder="e.g. Ceiling fan not working" />
+                        <span asp-validation-for="Title" class="text-danger small"></span>
+                    </div>
+
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label asp-for="Category" class="form-label"></label>
+                            <select asp-for="Category" class="form-select">
+                                @foreach (var c in categories)
+                                {
+                                    <option value="@c" selected="@(Model.Category == c)">@c</option>
+                                }
+                            </select>
+                            <span asp-validation-for="Category" class="text-danger small"></span>
+                        </div>
+
+                        <div class="col-md-6">
+                            <label asp-for="Priority" class="form-label"></label>
+                            <select asp-for="Priority" class="form-select">
+                                @foreach (var p in priorities)
+                                {
+                                    <option value="@p" selected="@(Model.Priority == p)">@p</option>
+                                }
+                            </select>
+                            <span asp-validation-for="Priority" class="text-danger small"></span>
+                            <div class="form-text">Reserve "Urgent" for safety or health risks.</div>
+                        </div>
+
+                        <div class="col-12">
+                            <label asp-for="RoomId" class="form-label"></label>
+                            <select asp-for="RoomId" class="form-select">
+                                <option value="">Not about a specific room</option>
+                                @foreach (var room in Model.Rooms)
+                                {
+                                    <option value="@room.Id" selected="@(Model.RoomId == room.Id)">
+                                        Room @room.RoomNumber — floor @room.Floor@(room.Hall is null ? "" : $", {room.Hall.Code}")
+                                    </option>
+                                }
+                            </select>
+                            <span asp-validation-for="RoomId" class="text-danger small"></span>
+                            <div class="form-text">Your own room is pre-selected when you have one.</div>
+                        </div>
+
+                        <div class="col-12">
+                            <label asp-for="Description" class="form-label"></label>
+                            <textarea asp-for="Description" class="form-control" rows="6"
+                                      placeholder="What is wrong, since when, and what have you already tried?"></textarea>
+                            <span asp-validation-for="Description" class="text-danger small"></span>
+                        </div>
+
+                        <div class="col-12">
+                            <div class="form-check">
+                                <input asp-for="IsAnonymous" class="form-check-input" />
+                                <label asp-for="IsAnonymous" class="form-check-label"></label>
+                            </div>
+                            <div class="form-text">
+                                The hall office can still see who filed it, so misuse remains traceable.
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="d-flex gap-2 mt-4">
+                        <button type="submit" class="btn btn-primary fw-semibold">
+                            <i class="bi bi-send me-1"></i>Submit complaint
+                        </button>
+                        <a class="btn btn-outline-secondary" asp-action="Index">Cancel</a>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-4">
+        <div class="card">
+            <div class="card-header"><i class="bi bi-info-circle me-2"></i>What happens next</div>
+            <div class="card-body small">
+                <p>
+                    Your complaint lands in the hall office queue, sorted with the most urgent and
+                    oldest first.
+                </p>
+                <p>
+                    The provost sets a status — <strong>Open</strong>, <strong>In progress</strong>,
+                    <strong>Resolved</strong>, <strong>Rejected</strong> or <strong>Closed</strong> —
+                    and writes a reply you will see on the complaint page.
+                </p>
+                <p class="mb-0 text-muted">
+                    Only you and the hall office can read a complaint. It never appears on the
+                    public room directory.
+                </p>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

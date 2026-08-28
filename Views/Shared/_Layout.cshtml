@@ -1,0 +1,309 @@
+@using Microsoft.AspNetCore.Identity
+@using Microsoft.AspNetCore.Hosting
+@inject SignInManager<ApplicationUser> SignInManager
+@inject UserManager<ApplicationUser> UserManager
+@inject IWebHostEnvironment WebEnv
+
+@{
+    var isSignedIn = SignInManager.IsSignedIn(User);
+    var isAdmin = isSignedIn && User.IsInRole(Roles.Admin);
+    var isStudent = isSignedIn && User.IsInRole(Roles.Student);
+    var currentUser = isSignedIn ? await UserManager.GetUserAsync(User) : null;
+    var displayName = currentUser?.FullName ?? User.Identity?.Name ?? "Account";
+    var controller = ViewContext.RouteData.Values["controller"]?.ToString() ?? string.Empty;
+
+    string NavActive(string name) =>
+        string.Equals(controller, name, StringComparison.OrdinalIgnoreCase) ? "active" : string.Empty;
+
+    string? LocalAsset(params string[] candidates) =>
+        candidates.FirstOrDefault(path => WebEnv.WebRootFileProvider.GetFileInfo(path).Exists);
+
+    var bootstrapCss = LocalAsset("lib/bootstrap/dist/css/bootstrap.min.css",
+                                  "lib/bootstrap/css/bootstrap.min.css");
+    var bootstrapJs = LocalAsset("lib/bootstrap/dist/js/bootstrap.bundle.min.js",
+                                 "lib/bootstrap/js/bootstrap.bundle.min.js");
+    var iconsCss = LocalAsset("lib/bootstrap-icons/font/bootstrap-icons.min.css",
+                              "lib/bootstrap-icons/font/bootstrap-icons.css",
+                              "lib/bootstrap-icons/bootstrap-icons.min.css");
+    var jqueryJs = LocalAsset("lib/jquery/dist/jquery.min.js",
+                              "lib/jquery/jquery.min.js");
+}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@ViewData["Title"] &middot; SHMS</title>
+    <meta name="description" content="Smart Hall Management System — transparent, merit-based hall room allocation." />
+    <meta name="color-scheme" content="light" />
+
+    @if (bootstrapCss is not null)
+    {
+        <link rel="stylesheet" href="@Url.Content("~/" + bootstrapCss)" />
+    }
+    else
+    {
+        @* The fallback carries no integrity hash on purpose. A hash that cannot be verified against
+           the feed fails closed and silently, which is precisely the symptom this whole block exists
+           to stop anyone diagnosing a second time. *@
+        <link rel="stylesheet"
+              href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
+              crossorigin="anonymous" />
+    }
+
+    @if (iconsCss is not null)
+    {
+        <link rel="stylesheet" href="@Url.Content("~/" + iconsCss)" />
+    }
+    else
+    {
+        <link rel="stylesheet"
+              href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css"
+              crossorigin="anonymous" />
+    }
+
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+</head>
+<body class="d-flex flex-column min-vh-100">
+
+<nav class="navbar navbar-expand-lg navbar-dark shms-navbar shadow-sm">
+    <div class="container">
+        <a class="navbar-brand d-flex align-items-center gap-2" asp-controller="Home" asp-action="Index">
+            <i class="bi bi-building-fill-check fs-4"></i>
+            <span>SHMS</span>
+            <span class="shms-brand-sub d-none d-md-inline">Hall Allocation</span>
+        </a>
+
+        <button class="navbar-toggler" type="button" data-bs-toggle="collapse"
+                data-bs-target="#mainNav" aria-controls="mainNav"
+                aria-expanded="false" aria-label="Toggle navigation">
+            <span class="navbar-toggler-icon"></span>
+        </button>
+
+        <div class="collapse navbar-collapse" id="mainNav">
+            <ul class="navbar-nav me-auto mb-2 mb-lg-0">
+                @if (isAdmin)
+                {
+                    <li class="nav-item">
+                        <a class="nav-link @NavActive("Admin")" asp-controller="Admin" asp-action="Dashboard">
+                            <i class="bi bi-speedometer2 me-1"></i>Dashboard
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link @NavActive("Rooms")" asp-controller="Rooms" asp-action="Manage">
+                            <i class="bi bi-door-open me-1"></i>Rooms
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" asp-controller="Admin" asp-action="Students">
+                            <i class="bi bi-people me-1"></i>Students
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" asp-controller="Admin" asp-action="Allocations">
+                            <i class="bi bi-clipboard-check me-1"></i>Occupancy
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link @NavActive("Complaints")" asp-controller="Complaints" asp-action="Manage">
+                            <i class="bi bi-chat-left-dots me-1"></i>Complaints
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link @NavActive("Notices")" asp-controller="Notices" asp-action="Index">
+                            <i class="bi bi-megaphone me-1"></i>Notices
+                        </a>
+                    </li>
+                }
+                else
+                {
+                    <li class="nav-item">
+                        <a class="nav-link @NavActive("Home")" asp-controller="Home" asp-action="Index">
+                            <i class="bi bi-house me-1"></i>Home
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link @NavActive("Rooms")" asp-controller="Rooms" asp-action="Index">
+                            <i class="bi bi-grid-3x3-gap me-1"></i>Room Directory
+                        </a>
+                    </li>
+                    @if (isStudent)
+                    {
+                        <li class="nav-item">
+                            <a class="nav-link @NavActive("Groups")" asp-controller="Groups" asp-action="Index">
+                                <i class="bi bi-people me-1"></i>My Groups
+                            </a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link @NavActive("Applications")" asp-controller="Applications" asp-action="Mine">
+                                <i class="bi bi-file-earmark-text me-1"></i>My Applications
+                            </a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link @NavActive("Complaints")" asp-controller="Complaints" asp-action="Index">
+                                <i class="bi bi-chat-left-dots me-1"></i>Complaints
+                            </a>
+                        </li>
+                    }
+                    <li class="nav-item">
+                        <a class="nav-link @NavActive("Notices")" asp-controller="Notices" asp-action="Index">
+                            <i class="bi bi-megaphone me-1"></i>Notice Board
+                        </a>
+                    </li>
+                }
+            </ul>
+
+            <ul class="navbar-nav">
+                @if (isSignedIn)
+                {
+                    <li class="nav-item dropdown">
+                        <a class="nav-link dropdown-toggle d-flex align-items-center gap-2" href="#" role="button"
+                           data-bs-toggle="dropdown" aria-expanded="false">
+                            <span class="shms-avatar">@displayName.Trim().FirstOrDefault()</span>
+                            <span class="d-none d-lg-inline">@displayName</span>
+                        </a>
+                        <ul class="dropdown-menu dropdown-menu-end shadow">
+                            <li>
+                                <span class="dropdown-item-text small text-muted">
+                                    Signed in as<br />
+                                    <strong>@(currentUser?.Email ?? displayName)</strong><br />
+                                    <span class="badge @(isAdmin ? "bg-danger" : "bg-primary") mt-1">
+                                        @(isAdmin ? "Hall Provost" : "Student")
+                                    </span>
+                                </span>
+                            </li>
+                            <li><hr class="dropdown-divider" /></li>
+                            @if (isStudent)
+                            {
+                                <li>
+                                    <a class="dropdown-item" asp-controller="Profile" asp-action="Index">
+                                        <i class="bi bi-person-vcard me-2"></i>My Profile
+                                    </a>
+                                </li>
+                            }
+                            <li>
+                                <a class="dropdown-item" asp-controller="Profile" asp-action="ChangePassword">
+                                    <i class="bi bi-key me-2"></i>Change Password
+                                </a>
+                            </li>
+                            <li><hr class="dropdown-divider" /></li>
+                            <li>
+                                <form asp-controller="Account" asp-action="Logout" method="post" class="px-1">
+                                    @Html.AntiForgeryToken()
+                                    <button type="submit" class="dropdown-item text-danger">
+                                        <i class="bi bi-box-arrow-right me-2"></i>Sign Out
+                                    </button>
+                                </form>
+                            </li>
+                        </ul>
+                    </li>
+                }
+                else
+                {
+                    <li class="nav-item">
+                        <a class="nav-link" asp-controller="Account" asp-action="Login">
+                            <i class="bi bi-box-arrow-in-right me-1"></i>Sign In
+                        </a>
+                    </li>
+                    <li class="nav-item ms-lg-2">
+                        <a class="btn btn-light btn-sm mt-1 fw-semibold" asp-controller="Account" asp-action="Register">
+                            Register
+                        </a>
+                    </li>
+                }
+            </ul>
+        </div>
+    </div>
+</nav>
+
+<main class="flex-grow-1 py-4">
+    <div class="container">
+        @if (TempData["Success"] is string successMessage)
+        {
+            <div class="alert alert-success alert-dismissible fade show d-flex align-items-start" role="alert">
+                <i class="bi bi-check-circle-fill me-2 mt-1"></i>
+                <div class="flex-grow-1">@successMessage</div>
+                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+            </div>
+        }
+        @if (TempData["Error"] is string errorMessage)
+        {
+            <div class="alert alert-danger alert-dismissible fade show d-flex align-items-start" role="alert">
+                <i class="bi bi-exclamation-triangle-fill me-2 mt-1"></i>
+                <div class="flex-grow-1">@errorMessage</div>
+                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+            </div>
+        }
+        @if (TempData["Info"] is string infoMessage)
+        {
+            <div class="alert alert-info alert-dismissible fade show d-flex align-items-start" role="alert">
+                <i class="bi bi-info-circle-fill me-2 mt-1"></i>
+                <div class="flex-grow-1">@infoMessage</div>
+                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+            </div>
+        }
+
+        @if (isStudent && currentUser is not null && !currentUser.ProfileCompleted
+             && !string.Equals(controller, "Profile", StringComparison.OrdinalIgnoreCase))
+        {
+            <div class="alert alert-warning d-flex flex-wrap align-items-center gap-2" role="alert">
+                <i class="bi bi-person-exclamation"></i>
+                <span class="flex-grow-1">
+                    Your profile is incomplete. Add your student ID, department, semester and CGPA to apply for a room.
+                </span>
+                <a class="btn btn-sm btn-warning fw-semibold" asp-controller="Profile" asp-action="Index">
+                    Complete Profile
+                </a>
+            </div>
+        }
+
+        @RenderBody()
+    </div>
+</main>
+
+<footer class="shms-footer mt-auto py-4">
+    <div class="container">
+        <div class="row gy-3 align-items-center">
+            <div class="col-md-6 small">
+                <div class="fw-semibold mb-1">
+                    <i class="bi bi-building-fill-check me-1"></i>Smart Hall Management System
+                </div>
+                <div class="text-white-50">
+                    Merit-based room allocation. Every queue on this site is public by design.
+                </div>
+            </div>
+            <div class="col-md-6 text-md-end small">
+                <a class="link-light text-decoration-none me-3" asp-controller="Rooms" asp-action="Index">Room Directory</a>
+                <a class="link-light text-decoration-none me-3" asp-controller="Notices" asp-action="Index">Notices</a>
+                <a class="link-light text-decoration-none" asp-controller="Home" asp-action="About">About</a>
+                <div class="text-white-50 mt-2">&copy; @DateTime.Now.Year — Hall Administration</div>
+            </div>
+        </div>
+    </div>
+</footer>
+
+@if (jqueryJs is not null)
+{
+    <script src="@Url.Content("~/" + jqueryJs)"></script>
+}
+else
+{
+    <script src="https://code.jquery.com/jquery-3.7.1.min.js"
+            integrity="sha256-/JqT3SQfawRcv/BIHPThkBvs0OEvtFFmqPF/lYI/Cxo="
+            crossorigin="anonymous"></script>
+}
+
+@if (bootstrapJs is not null)
+{
+    <script src="@Url.Content("~/" + bootstrapJs)"></script>
+}
+else
+{
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"
+            crossorigin="anonymous"></script>
+}
+
+<script src="~/js/site.js" asp-append-version="true"></script>
+@await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

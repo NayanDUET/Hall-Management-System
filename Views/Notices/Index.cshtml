@@ -1,0 +1,138 @@
+@model NoticeListViewModel
+@{
+    ViewData["Title"] = "Notice Board";
+    var categories = Enum.GetValues<NoticeCategory>();
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-3">
+    <div>
+        <h1 class="h4 mb-1">Notice board</h1>
+        <p class="text-muted small mb-0">
+            Announcements from the hall office. Pinned notices stay at the top.
+        </p>
+    </div>
+    @if (Model.IsAdminView)
+    {
+        <a class="btn btn-primary btn-sm fw-semibold" asp-action="Create">
+            <i class="bi bi-plus-lg me-1"></i>New notice
+        </a>
+    }
+</div>
+
+<form asp-action="Index" method="get" class="card mb-4" data-autosubmit>
+    <div class="card-body">
+        <div class="row g-2 align-items-end">
+            <div class="col-md-6">
+                <label asp-for="Search" class="form-label small mb-1"></label>
+                <input asp-for="Search" name="search" class="form-control form-control-sm"
+                       placeholder="Title or content" />
+            </div>
+            <div class="col-md-4">
+                <label asp-for="CategoryFilter" class="form-label small mb-1"></label>
+                <select name="category" class="form-select form-select-sm">
+                    <option value="">All categories</option>
+                    @foreach (var c in categories)
+                    {
+                        <option value="@c" selected="@(Model.CategoryFilter == c)">@c</option>
+                    }
+                </select>
+            </div>
+            <div class="col-md-2 d-flex gap-2">
+                <button type="submit" class="btn btn-sm btn-primary flex-grow-1">
+                    <i class="bi bi-funnel me-1"></i>Filter
+                </button>
+                <a class="btn btn-sm btn-outline-secondary" asp-action="Index" title="Clear filters">
+                    <i class="bi bi-x-lg"></i>
+                </a>
+            </div>
+        </div>
+    </div>
+</form>
+
+@if (Model.Notices.Count == 0)
+{
+    <div class="card">
+        <div class="card-body shms-empty">
+            <i class="bi bi-megaphone"></i>
+            <p class="mb-0">No notices to show.</p>
+        </div>
+    </div>
+}
+else
+{
+    <div class="row g-3">
+        @foreach (var notice in Model.Notices)
+        {
+            <div class="col-md-6">
+                <div class="card h-100 @(notice.IsPinned ? "border-primary" : null)">
+                    <div class="card-body d-flex flex-column">
+                        <div class="d-flex justify-content-between align-items-start gap-2 mb-1">
+                            <h2 class="h6 mb-0">
+                                @if (notice.IsPinned)
+                                {
+                                    <i class="bi bi-pin-angle-fill text-primary me-1" title="Pinned"></i>
+                                }
+                                <a class="text-decoration-none"
+                                   asp-action="Details" asp-route-id="@notice.Id">@notice.Title</a>
+                            </h2>
+                            <span class="badge @notice.CategoryBadgeClass flex-shrink-0">@notice.Category</span>
+                        </div>
+
+                        <div class="small text-muted mb-2">
+                            @notice.PublishedAt.ToLocalTime().ToString("dd MMM yyyy")
+                            @if (notice.CreatedBy is not null)
+                            {
+                                <span> &middot; @notice.CreatedBy.FullName</span>
+                            }
+                            <span> &middot; @notice.ViewCount view(s)</span>
+                        </div>
+
+                        @if (Model.IsAdminView && !notice.IsLive)
+                        {
+                            <div class="mb-2">
+                                @if (!notice.IsPublished)
+                                {
+                                    <span class="badge bg-dark">Draft</span>
+                                }
+                                @if (notice.IsExpired)
+                                {
+                                    <span class="badge bg-secondary">Expired</span>
+                                }
+                            </div>
+                        }
+
+                        <p class="small flex-grow-1">@notice.Excerpt</p>
+
+                        <div class="d-flex flex-wrap gap-2">
+                            <a class="btn btn-sm btn-outline-primary"
+                               asp-action="Details" asp-route-id="@notice.Id">Read</a>
+
+                            @if (Model.IsAdminView)
+                            {
+                                <a class="btn btn-sm btn-outline-secondary"
+                                   asp-action="Edit" asp-route-id="@notice.Id">Edit</a>
+
+                                <form asp-action="TogglePin" asp-route-id="@notice.Id" method="post"
+                                      class="d-inline">
+                                    @Html.AntiForgeryToken()
+                                    <button type="submit" class="btn btn-sm btn-outline-secondary">
+                                        @(notice.IsPinned ? "Unpin" : "Pin")
+                                    </button>
+                                </form>
+
+                                <form asp-action="Delete" asp-route-id="@notice.Id" method="post"
+                                      class="d-inline">
+                                    @Html.AntiForgeryToken()
+                                    <button type="submit" class="btn btn-sm btn-outline-danger"
+                                            data-confirm="Delete the notice &quot;@notice.Title&quot;? This cannot be undone.">
+                                        Delete
+                                    </button>
+                                </form>
+                            }
+                        </div>
+                    </div>
+                </div>
+            </div>
+        }
+    </div>
+}

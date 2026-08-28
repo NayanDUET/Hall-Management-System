@@ -1,0 +1,598 @@
+/* ==========================================================================
+   Smart Hall Management System — visual identity
+   --------------------------------------------------------------------------
+   Direction: "the posted merit list". The ancestor of this system is a printed
+   merit list pinned to a hall notice board, so the interface is built to read
+   as an official register — ruled, precise, and above all comparable down a
+   column. Everything here layers on Bootstrap 5.3 by overriding its CSS custom
+   properties, so no view markup has to change.
+
+   Three type roles, and the split carries meaning:
+     serif  (Palatino)  — editorial voice: page titles, the wordmark
+     sans   (Segoe UI)  — interface chrome: labels, buttons, navigation
+     mono   (Cascadia)  — measured quantities: every CGPA, rank and room number
+
+   Brass is rationed to three uses, so it always means "where you are":
+   rank one, the viewer's own row, and the keyboard focus ring.
+
+   No webfonts. The network this runs on blocks public CDNs, so the stacks below
+   are chosen from faces that ship with Windows and macOS rather than being a
+   degraded fallback for something better.
+   ========================================================================== */
+
+:root {
+    /* ---- Palette ------------------------------------------------------- */
+    --shms-ink: #0f1f19;        /* near-black, green cast — body copy       */
+    --shms-ink-soft: #55655c;   /* secondary copy, table headers            */
+    --shms-ink-faint: #8a968f;  /* micro-labels, disabled                   */
+    --shms-green: #0b5d42;      /* primary                                  */
+    --shms-green-mid: #14795c;  /* focus borders, hover on light            */
+    --shms-green-deep: #06382a; /* navbar, pressed states                   */
+    --shms-green-wash: #e6efe9; /* tinted rows, quiet fills                 */
+    --shms-brass: #a8802c;      /* position and identity — rationed         */
+    --shms-brass-wash: #fbf2dc;
+    --shms-paper: #eff2ef;      /* page ground                              */
+    --shms-surface: #ffffff;
+    --shms-rule: #d6ddd7;       /* hairlines                                */
+
+    --shms-shadow: 0 1px 2px rgba(15, 31, 25, .04), 0 10px 26px -14px rgba(15, 31, 25, .22);
+
+    /* ---- Type ---------------------------------------------------------- */
+    --shms-font-display: "Palatino Linotype", Palatino, "Book Antiqua", "Iowan Old Style", Georgia, serif;
+    --shms-font-body: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+    --shms-font-mono: "Cascadia Mono", "Cascadia Code", Consolas, "SFMono-Regular", ui-monospace, "Liberation Mono", monospace;
+
+    /* ---- Bootstrap bridge ---------------------------------------------- */
+    /* Only the primary hue is rethealmed. Bootstrap compiles success/danger/
+       warning to literal values inside its button rules, so overriding those
+       root variables here would make badges and buttons disagree with each
+       other — they are deliberately left alone. */
+    --bs-primary: #0b5d42;
+    --bs-primary-rgb: 11, 93, 66;
+
+    --bs-body-bg: var(--shms-paper);
+    --bs-body-color: var(--shms-ink);
+    --bs-body-font-family: var(--shms-font-body);
+    --bs-body-font-size: .975rem;
+    --bs-body-line-height: 1.6;
+
+    --bs-emphasis-color: var(--shms-ink);
+    --bs-heading-color: var(--shms-ink);
+    --bs-secondary-color: var(--shms-ink-soft);   /* drives .text-muted */
+    --bs-secondary-bg: #edf1ee;
+    --bs-tertiary-bg: #f7f9f7;
+
+    --bs-border-color: var(--shms-rule);
+    --bs-border-radius: .5rem;
+    --bs-border-radius-sm: .35rem;
+    --bs-border-radius-lg: .7rem;
+
+    --bs-link-color: var(--shms-green);
+    --bs-link-color-rgb: 11, 93, 66;
+    --bs-link-hover-color: var(--shms-green-deep);
+}
+
+/* ==========================================================================
+   Typography
+   ========================================================================== */
+
+body {
+    background-color: var(--shms-paper);
+    color: var(--shms-ink);
+    font-family: var(--shms-font-body);
+    -webkit-font-smoothing: antialiased;
+}
+
+h1, h2, h3,
+.h1, .h2, .h3,
+.display-1, .display-2, .display-3, .display-4, .display-5, .display-6 {
+    font-family: var(--shms-font-display);
+    font-weight: 600;
+    letter-spacing: -.008em;
+    color:#ffffff;
+}
+
+/* Page titles are written as <h1 class="h4"> throughout the views, so the size
+   has to be reclaimed from that utility class by name. */
+main h1,
+main h1.h3,
+main h1.h4,
+main h1.h5 {
+    font-size: 1.7rem;
+    line-height: 1.25;
+}
+
+/* The masthead rule: a short brass tick running into a green rule, the way an
+   official notice is headed. Applied from the stylesheet so every page gets it
+   without a single view being touched. */
+main h1 {
+    position: relative;
+    padding-bottom: .6rem;
+    margin-bottom: .35rem;
+}
+
+main h1::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    bottom: 0;
+    width: 3.5rem;
+    height: 3px;
+    border-radius: 2px;
+    background: linear-gradient(90deg,
+        var(--shms-brass) 0 1.15rem,
+        var(--shms-green) 1.15rem 100%);
+}
+
+/* On the dark hero the green half of the rule would disappear into the ground. */
+.shms-hero h1::after {
+    background: linear-gradient(90deg,
+        var(--shms-brass) 0 1.15rem,
+        rgba(255, 255, 255, .45) 1.15rem 100%);
+}
+
+h4, h5, h6,
+.h4, .h5, .h6 {
+    font-family: var(--shms-font-body);
+    font-weight: 600;
+}
+
+/* ==========================================================================
+   Numbers — the signature
+   --------------------------------------------------------------------------
+   Every quantity in the system is mono and tabular, so CGPAs stack digit over
+   digit down a column and two students can be compared without arithmetic.
+   In a merit list, comparability is the entire point.
+   ========================================================================== */
+
+.shms-num,
+.shms-rank-position,
+.shms-stat-value,
+code, kbd, samp {
+    font-family: var(--shms-font-mono);
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -.01em;
+}
+
+/* Student IDs, CGPAs and semesters are typed as numbers or short codes. */
+input[type="number"],
+input[type="date"] {
+    font-family: var(--shms-font-mono);
+    font-variant-numeric: tabular-nums;
+}
+
+/* ==========================================================================
+   Navigation
+   ========================================================================== */
+
+.shms-navbar {
+    background-color: var(--shms-green-deep);
+    border-bottom: 2px solid var(--shms-brass);
+    padding-block: .6rem;
+
+    --bs-navbar-color: rgba(255, 255, 255, .78);
+    --bs-navbar-hover-color: #fff;
+    --bs-navbar-active-color: #fff;
+    --bs-navbar-brand-color: #fff;
+    --bs-navbar-brand-hover-color: #fff;
+    --bs-navbar-toggler-border-color: rgba(255, 255, 255, .25);
+    /* Set explicitly rather than relying on .navbar-dark, which 5.3 deprecates. */
+    --bs-navbar-toggler-icon-bg: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 30 30'%3e%3cpath stroke='rgba%28255,255,255,0.85%29' stroke-linecap='round' stroke-miterlimit='10' stroke-width='2' d='M4 7h22M4 15h22M4 23h22'/%3e%3c/svg%3e");
+}
+
+.shms-navbar .navbar-brand {
+    font-family: var(--shms-font-display);
+    font-size: 1.3rem;
+    letter-spacing: .02em;
+}
+
+.shms-brand-sub {
+    font-family: var(--shms-font-body);
+    font-size: .68rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: .11em;
+    color: rgba(255, 255, 255, .6);
+    border-left: 1px solid rgba(255, 255, 255, .25);
+    padding-left: .6rem;
+    margin-left: .1rem;
+}
+
+.shms-navbar .nav-link {
+    border-radius: .4rem;
+    padding-inline: .7rem;
+    font-size: .92rem;
+}
+
+.shms-navbar .nav-link:hover,
+.shms-navbar .nav-link:focus {
+    background-color: rgba(255, 255, 255, .1);
+}
+
+.shms-navbar .nav-link.active {
+    background-color: rgba(255, 255, 255, .16);
+    font-weight: 600;
+}
+
+/* A serif monogram, so the account chip echoes the wordmark. */
+.shms-avatar {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.95rem;
+    height: 1.95rem;
+    border-radius: 50%;
+    background-color: rgba(255, 255, 255, .18);
+    border: 1px solid rgba(255, 255, 255, .25);
+    color: #fff;
+    font-family: var(--shms-font-display);
+    font-weight: 600;
+    text-transform: uppercase;
+    font-size: .9rem;
+    line-height: 1;
+}
+
+.shms-footer {
+    background-color: var(--shms-ink);
+    color: rgba(255, 255, 255, .85);
+    border-top: 2px solid var(--shms-brass);
+}
+
+/* ==========================================================================
+   Surfaces
+   ========================================================================== */
+
+.card {
+    --bs-card-bg: var(--shms-surface);
+    --bs-card-border-color: var(--shms-rule);
+    --bs-card-cap-bg: transparent;
+    --bs-card-border-radius: .6rem;
+    --bs-card-inner-border-radius: calc(.6rem - 1px);
+    box-shadow: var(--shms-shadow);
+}
+
+/* Card headers read as the ruled section labels of a register, not as titles. */
+.card-header {
+    font-family: var(--shms-font-body);
+    font-size: .78rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: .07em;
+    color: var(--shms-ink-soft);
+    border-bottom: 1px solid var(--shms-rule);
+    padding-block: .75rem;
+}
+
+.card-footer {
+    background-color: #fbfcfb;
+    border-top: 1px solid var(--shms-rule);
+}
+
+/* The hero carries ruled-paper lines — the notice board it stands in for. */
+.shms-hero {
+    background-color: var(--shms-green-deep);
+    background-image: repeating-linear-gradient(to bottom,
+        rgba(255, 255, 255, .05) 0 1px,
+        transparent 1px 2.25rem);
+    color: #fff;
+    border: 1px solid rgba(255, 255, 255, .1);
+    border-radius: .7rem;
+}
+
+.shms-hero .text-muted,
+.shms-hero .text-white-50 {
+    color: rgba(255, 255, 255, .68) !important;
+}
+
+/* ---- Ledger tiles --------------------------------------------------------
+   Deliberately quiet: a hairline panel with a mono readout and a micro label.
+   The numbers are the content, so nothing around them competes. */
+
+.shms-stat {
+    background-color: var(--shms-surface);
+    border: 1px solid var(--shms-rule);
+    border-radius: .6rem;
+    padding: .95rem 1.1rem;
+    height: 100%;
+    box-shadow: var(--shms-shadow);
+}
+
+.shms-stat .shms-stat-value {
+    display: block;
+    font-size: 1.7rem;
+    font-weight: 600;
+    line-height: 1.05;
+    color: var(--shms-ink);
+}
+
+.shms-stat .shms-stat-label {
+    display: block;
+    margin-top: .3rem;
+    font-size: .69rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: .09em;
+    color: var(--shms-ink-faint);
+}
+
+/* ==========================================================================
+   Rooms
+   ========================================================================== */
+
+.shms-room-card {
+    height: 100%;
+    transition: transform .14s ease, box-shadow .14s ease, border-color .14s ease;
+}
+
+.shms-room-card:hover {
+    transform: translateY(-2px);
+    border-color: var(--shms-green-mid);
+    box-shadow: 0 .75rem 1.5rem -.5rem rgba(11, 93, 66, .28);
+}
+
+/* Bed pips: filled = occupied, hollow = free. A room's state readable at a
+   glance without reading the count. */
+.shms-beds {
+    display: inline-flex;
+    gap: .25rem;
+}
+
+.shms-bed {
+    width: .55rem;
+    height: 1.1rem;
+    border-radius: .15rem;
+    border: 1px solid var(--shms-green-mid);
+    background-color: var(--shms-surface);
+}
+
+.shms-bed.filled {
+    background-color: var(--shms-green);
+    border-color: var(--shms-green);
+}
+
+/* ==========================================================================
+   Ranked lists
+   ========================================================================== */
+
+.table {
+    --bs-table-color: var(--shms-ink);
+    --bs-table-bg: transparent;
+    --bs-table-border-color: var(--shms-rule);
+    --bs-table-hover-bg: var(--shms-green-wash);
+    --bs-table-striped-bg: #fafbfa;
+}
+
+.table > :not(caption) > * > * {
+    padding: .68rem .75rem;
+}
+
+/* The heavy rule beneath the header is the ledger cue. */
+.table > thead > tr > th {
+    font-family: var(--shms-font-body);
+    font-size: .71rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: .08em;
+    color: var(--shms-ink-soft);
+    background-color: transparent;
+    border-bottom: 2px solid var(--shms-ink);
+    white-space: nowrap;
+}
+
+.shms-table-tight td,
+.shms-table-tight th {
+    font-size: .89rem;
+}
+
+/* The rank chip. Set in mono so positions align, boxed so it reads as a
+   stamped serial rather than body copy. */
+.shms-rank-position {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 2.05rem;
+    height: 2.05rem;
+    padding-inline: .3rem;
+    font-size: .93rem;
+    font-weight: 600;
+    color: var(--shms-ink-soft);
+    background-color: var(--shms-surface);
+    border: 1px solid var(--shms-rule);
+    border-radius: .4rem;
+}
+
+/* Rank one, in brass. The queue is already sorted, so first row is first
+   place — no extra class needed in the views. */
+.table > tbody > tr:first-child .shms-rank-position {
+    background-color: var(--shms-brass);
+    border-color: var(--shms-brass);
+    color: #fff;
+}
+
+/* The viewer's own row. Bootstrap paints cell backgrounds with an inset
+   box-shadow, so the row has to be overridden cell by cell or the tint is
+   simply ignored. */
+.shms-rank-you > * {
+    background-color: var(--shms-brass-wash) !important;
+    box-shadow: none !important;
+}
+
+.shms-rank-you > *:first-child {
+    box-shadow: inset 3px 0 0 var(--shms-brass) !important;
+}
+
+/* ==========================================================================
+   Controls
+   ========================================================================== */
+
+.btn {
+    --bs-btn-font-size: .9rem;
+    --bs-btn-font-weight: 600;
+    --bs-btn-border-radius: .45rem;
+}
+
+.btn-primary {
+    --bs-btn-bg: var(--shms-green);
+    --bs-btn-border-color: var(--shms-green);
+    --bs-btn-hover-bg: var(--shms-green-deep);
+    --bs-btn-hover-border-color: var(--shms-green-deep);
+    --bs-btn-active-bg: var(--shms-green-deep);
+    --bs-btn-active-border-color: var(--shms-green-deep);
+    --bs-btn-disabled-bg: #93a89d;
+    --bs-btn-disabled-border-color: #93a89d;
+    --bs-btn-focus-shadow-rgb: 11, 93, 66;
+}
+
+.btn-outline-primary {
+    --bs-btn-color: var(--shms-green);
+    --bs-btn-border-color: var(--shms-rule);
+    --bs-btn-hover-bg: var(--shms-green);
+    --bs-btn-hover-border-color: var(--shms-green);
+    --bs-btn-hover-color: #fff;
+    --bs-btn-active-bg: var(--shms-green-deep);
+    --bs-btn-active-border-color: var(--shms-green-deep);
+    --bs-btn-focus-shadow-rgb: 11, 93, 66;
+}
+
+.btn-outline-secondary {
+    --bs-btn-color: var(--shms-ink-soft);
+    --bs-btn-border-color: var(--shms-rule);
+    --bs-btn-hover-bg: var(--shms-ink);
+    --bs-btn-hover-border-color: var(--shms-ink);
+    --bs-btn-hover-color: #fff;
+}
+
+.shms-navbar .btn-light {
+    --bs-btn-color: var(--shms-green-deep);
+    --bs-btn-bg: #fff;
+    --bs-btn-border-color: #fff;
+    --bs-btn-hover-bg: var(--shms-brass-wash);
+    --bs-btn-hover-border-color: var(--shms-brass-wash);
+    --bs-btn-hover-color: var(--shms-green-deep);
+}
+
+.form-label {
+    font-size: .84rem;
+    font-weight: 600;
+    color: var(--shms-ink-soft);
+    margin-bottom: .3rem;
+}
+
+.form-control,
+.form-select {
+    border-color: var(--shms-rule);
+    background-color: var(--shms-surface);
+}
+
+.form-control:focus,
+.form-select:focus {
+    border-color: var(--shms-green-mid);
+    box-shadow: 0 0 0 .2rem rgba(11, 93, 66, .15);
+}
+
+.form-text {
+    font-size: .8rem;
+    color: var(--shms-ink-faint);
+}
+
+.badge {
+    font-weight: 600;
+    letter-spacing: .015em;
+    padding: .38em .6em;
+}
+
+/* Alerts get a document margin rule rather than a uniform box. */
+.alert {
+    border-left-width: 3px;
+}
+
+.dropdown-menu {
+    --bs-dropdown-border-color: var(--shms-rule);
+    --bs-dropdown-border-radius: .55rem;
+    --bs-dropdown-link-active-bg: var(--shms-green);
+    box-shadow: var(--shms-shadow);
+}
+
+.progress {
+    --bs-progress-bg: var(--shms-green-wash);
+    --bs-progress-bar-bg: var(--shms-green);
+    --bs-progress-border-radius: .3rem;
+}
+
+/* Brass marks where the keyboard is — the third and last use of the accent. */
+:focus-visible {
+    outline: 2px solid var(--shms-brass);
+    outline-offset: 2px;
+}
+
+/* ==========================================================================
+   Empty states and asides
+   ========================================================================== */
+
+/* An empty screen is an invitation, so it gets a drawn boundary rather than
+   floating grey text. */
+.shms-empty {
+    text-align: center;
+    padding: 2.75rem 1rem;
+    color: var(--shms-ink-faint);
+    border: 1px dashed var(--shms-rule);
+    border-radius: .6rem;
+    background-color: #fbfcfb;
+}
+
+.shms-empty i {
+    display: block;
+    font-size: 2.1rem;
+    margin-bottom: .6rem;
+    color: var(--shms-rule);
+}
+
+.shms-timeline-note {
+    border-left: 2px solid var(--shms-green-wash);
+    padding-left: .85rem;
+}
+
+/* ==========================================================================
+   Motion — one page-load settle, nothing else
+   ========================================================================== */
+
+@media (prefers-reduced-motion: no-preference) {
+    main {
+        animation: shms-settle .38s cubic-bezier(.16, .84, .44, 1) both;
+    }
+}
+
+@keyframes shms-settle {
+    from { opacity: 0; transform: translateY(4px); }
+    to   { opacity: 1; transform: none; }
+}
+
+/* ==========================================================================
+   Print — a merit list should still print like one
+   ========================================================================== */
+
+@media print {
+    .shms-navbar,
+    .shms-footer,
+    .btn,
+    form,
+    .alert-dismissible .btn-close {
+        display: none !important;
+    }
+
+    body {
+        background: #fff;
+    }
+
+    .card,
+    .shms-stat {
+        box-shadow: none !important;
+        border-color: #999 !important;
+        break-inside: avoid;
+    }
+
+    .shms-rank-you > * {
+        background-color: transparent !important;
+        box-shadow: inset 3px 0 0 #000 !important;
+    }
+}

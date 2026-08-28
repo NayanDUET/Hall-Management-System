@@ -1,0 +1,175 @@
+@model RoomManagementViewModel
+@{
+    ViewData["Title"] = "Manage Rooms";
+    var roomTypes = Enum.GetValues<RoomType>();
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-3">
+    <div>
+        <h1 class="h4 mb-1">Manage rooms</h1>
+        <p class="text-muted small mb-0">
+            Add rooms, adjust capacity, and open or close rooms for allocation.
+        </p>
+    </div>
+    <div class="d-flex gap-2">
+        <a class="btn btn-outline-secondary btn-sm" asp-action="Index">
+            <i class="bi bi-eye me-1"></i>Public view
+        </a>
+        <a class="btn btn-primary btn-sm fw-semibold" asp-action="Create">
+            <i class="bi bi-plus-lg me-1"></i>New room
+        </a>
+    </div>
+</div>
+
+<form asp-action="Manage" method="get" class="card mb-3" data-autosubmit>
+    <div class="card-body">
+        <div class="row g-2 align-items-end">
+            <div class="col-md-4">
+                <label asp-for="Search" class="form-label small mb-1"></label>
+                <input asp-for="Search" name="search" class="form-control form-control-sm"
+                       placeholder="Room number" />
+            </div>
+            <div class="col-md-3">
+                <label asp-for="FloorFilter" class="form-label small mb-1"></label>
+                <select name="floor" class="form-select form-select-sm">
+                    <option value="">All floors</option>
+                    @foreach (var f in Model.AvailableFloors)
+                    {
+                        <option value="@f" selected="@(Model.FloorFilter == f)">Floor @f</option>
+                    }
+                </select>
+            </div>
+            <div class="col-md-3">
+                <label asp-for="TypeFilter" class="form-label small mb-1"></label>
+                <select name="type" class="form-select form-select-sm">
+                    <option value="">All types</option>
+                    @foreach (var t in roomTypes)
+                    {
+                        <option value="@t" selected="@(Model.TypeFilter == t)">@t</option>
+                    }
+                </select>
+            </div>
+            <div class="col-md-2 d-flex gap-2">
+                <button type="submit" class="btn btn-sm btn-primary flex-grow-1">
+                    <i class="bi bi-funnel me-1"></i>Filter
+                </button>
+                <a class="btn btn-sm btn-outline-secondary" asp-action="Manage" title="Clear filters">
+                    <i class="bi bi-x-lg"></i>
+                </a>
+            </div>
+        </div>
+    </div>
+</form>
+
+<div class="card">
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <span><i class="bi bi-grid-3x3-gap me-2"></i>Rooms</span>
+        <span class="badge bg-secondary">@Model.Rooms.Count</span>
+    </div>
+    <div class="table-responsive">
+        <table class="table table-hover align-middle shms-table-tight mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th>Room</th>
+                    <th>Floor</th>
+                    <th>Type</th>
+                    <th class="shms-num">Beds</th>
+                    <th class="shms-num">Rent</th>
+                    <th>Features</th>
+                    <th class="shms-num">Queue</th>
+                    <th>Status</th>
+                    <th class="text-end">Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                @if (Model.Rooms.Count == 0)
+                {
+                    <tr>
+                        <td colspan="9">
+                            <div class="shms-empty">
+                                <i class="bi bi-search"></i>
+                                <p class="mb-1">No rooms match these filters.</p>
+                                <a class="btn btn-sm btn-outline-secondary" asp-action="Manage">Clear filters</a>
+                            </div>
+                        </td>
+                    </tr>
+                }
+                else
+                {
+                    foreach (var room in Model.Rooms)
+                    {
+                        var pending = Model.PendingCounts.TryGetValue(room.Id, out var count) ? count : 0;
+
+                        <tr>
+                            <td>
+                                <a class="fw-semibold text-decoration-none"
+                                   asp-action="Details" asp-route-id="@room.Id">@room.RoomNumber</a>
+                                <div class="small text-muted">@room.Hall?.Code</div>
+                            </td>
+                            <td>@room.Floor</td>
+                            <td>@room.RoomType</td>
+                            <td class="shms-num">
+                                @room.OccupiedBeds / @room.Capacity
+                                <div class="small text-muted">@room.AvailableBeds free</div>
+                            </td>
+                            <td class="shms-num">@room.MonthlyRent.ToString("0")</td>
+                            <td class="small">
+                                @if (room.HasAttachedBathroom)
+                                {
+                                    <i class="bi bi-droplet me-1" title="Attached bathroom"></i>
+                                }
+                                @if (room.HasBalcony)
+                                {
+                                    <i class="bi bi-sun me-1" title="Balcony"></i>
+                                }
+                                @if (!room.HasAttachedBathroom && !room.HasBalcony)
+                                {
+                                    <span class="text-muted">—</span>
+                                }
+                            </td>
+                            <td class="shms-num">
+                                @if (pending > 0)
+                                {
+                                    <span class="badge bg-info text-dark">@pending</span>
+                                }
+                                else
+                                {
+                                    <span class="text-muted">0</span>
+                                }
+                            </td>
+                            <td>
+                                <span class="badge @room.OccupancyBadgeClass">@room.OccupancyState</span>
+                            </td>
+                            <td class="text-end text-nowrap">
+                                <a class="btn btn-sm btn-outline-primary" asp-action="Edit" asp-route-id="@room.Id"
+                                   title="Edit room">
+                                    <i class="bi bi-pencil"></i>
+                                </a>
+                                @if (room.AvailableBeds > 0 && room.IsActive)
+                                {
+                                    <a class="btn btn-sm btn-outline-success"
+                                       asp-controller="Admin" asp-action="AssignManually"
+                                       asp-route-roomId="@room.Id" title="Assign a student directly">
+                                        <i class="bi bi-person-plus"></i>
+                                    </a>
+                                }
+                                <form asp-action="ToggleActive" asp-route-id="@room.Id" method="post"
+                                      class="d-inline">
+                                    @Html.AntiForgeryToken()
+                                    <button type="submit"
+                                            class="btn btn-sm @(room.IsActive ? "btn-outline-danger" : "btn-outline-secondary")"
+                                            title="@(room.IsActive ? "Close for allocation" : "Reopen for allocation")"
+                                            data-confirm="@(room.IsActive
+                                                ? $"Close room {room.RoomNumber} for allocation?"
+                                                : $"Reopen room {room.RoomNumber} for allocation?")">
+                                        <i class="bi @(room.IsActive ? "bi-lock" : "bi-unlock")"></i>
+                                    </button>
+                                </form>
+                            </td>
+                        </tr>
+                    }
+                }
+            </tbody>
+        </table>
+    </div>
+</div>

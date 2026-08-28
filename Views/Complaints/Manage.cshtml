@@ -1,0 +1,181 @@
+@model ComplaintListViewModel
+@{
+    ViewData["Title"] = "Complaint Queue";
+    var statuses = Enum.GetValues<ComplaintStatus>();
+    var categories = Enum.GetValues<ComplaintCategory>();
+    var priorities = Enum.GetValues<ComplaintPriority>();
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-3">
+    <div>
+        <h1 class="h4 mb-1">Complaint queue</h1>
+        <p class="text-muted small mb-0">
+            Most urgent first, then oldest — an old urgent complaint is the worst kind to miss.
+        </p>
+    </div>
+    <a class="btn btn-outline-secondary btn-sm" asp-controller="Admin" asp-action="Dashboard">
+        <i class="bi bi-speedometer2 me-1"></i>Dashboard
+    </a>
+</div>
+
+<div class="row g-3 mb-4">
+    <div class="col-6 col-lg-3">
+        <div class="shms-stat">
+            <div class="shms-stat-value">@Model.OpenCount</div>
+            <div class="shms-stat-label">Open</div>
+        </div>
+    </div>
+    <div class="col-6 col-lg-3">
+        <div class="shms-stat">
+            <div class="shms-stat-value">@Model.InProgressCount</div>
+            <div class="shms-stat-label">In progress</div>
+        </div>
+    </div>
+    <div class="col-6 col-lg-3">
+        <div class="shms-stat">
+            <div class="shms-stat-value text-danger">@Model.UrgentOpenCount</div>
+            <div class="shms-stat-label">Urgent &amp; unresolved</div>
+        </div>
+    </div>
+    <div class="col-6 col-lg-3">
+        <div class="shms-stat">
+            <div class="shms-stat-value">@Model.ResolvedCount</div>
+            <div class="shms-stat-label">Resolved</div>
+        </div>
+    </div>
+</div>
+
+<form asp-action="Manage" method="get" class="card mb-3" data-autosubmit>
+    <div class="card-body">
+        <div class="row g-2 align-items-end">
+            <div class="col-md-3">
+                <label asp-for="Search" class="form-label small mb-1"></label>
+                <input asp-for="Search" name="search" class="form-control form-control-sm"
+                       placeholder="Subject or details" />
+            </div>
+            <div class="col-md-3">
+                <label asp-for="StatusFilter" class="form-label small mb-1"></label>
+                <select name="status" class="form-select form-select-sm">
+                    <option value="">Any status</option>
+                    @foreach (var s in statuses)
+                    {
+                        <option value="@s" selected="@(Model.StatusFilter == s)">@s</option>
+                    }
+                </select>
+            </div>
+            <div class="col-md-2">
+                <label asp-for="PriorityFilter" class="form-label small mb-1"></label>
+                <select name="priority" class="form-select form-select-sm">
+                    <option value="">Any</option>
+                    @foreach (var p in priorities)
+                    {
+                        <option value="@p" selected="@(Model.PriorityFilter == p)">@p</option>
+                    }
+                </select>
+            </div>
+            <div class="col-md-2">
+                <label asp-for="CategoryFilter" class="form-label small mb-1"></label>
+                <select name="category" class="form-select form-select-sm">
+                    <option value="">Any</option>
+                    @foreach (var c in categories)
+                    {
+                        <option value="@c" selected="@(Model.CategoryFilter == c)">@c</option>
+                    }
+                </select>
+            </div>
+            <div class="col-md-2 d-flex gap-2">
+                <button type="submit" class="btn btn-sm btn-primary flex-grow-1">
+                    <i class="bi bi-funnel me-1"></i>Filter
+                </button>
+                <a class="btn btn-sm btn-outline-secondary" asp-action="Manage" title="Clear filters">
+                    <i class="bi bi-x-lg"></i>
+                </a>
+            </div>
+        </div>
+    </div>
+</form>
+
+<div class="card">
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <span><i class="bi bi-inbox me-2"></i>Complaints</span>
+        <span class="badge bg-secondary">@Model.Complaints.Count</span>
+    </div>
+    <div class="table-responsive">
+        <table class="table table-hover align-middle shms-table-tight mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th>#</th>
+                    <th>Subject</th>
+                    <th>Student</th>
+                    <th>Room</th>
+                    <th>Category</th>
+                    <th>Priority</th>
+                    <th>Status</th>
+                    <th class="shms-num">Age</th>
+                    <th class="text-end"></th>
+                </tr>
+            </thead>
+            <tbody>
+                @if (Model.Complaints.Count == 0)
+                {
+                    <tr>
+                        <td colspan="9">
+                            <div class="shms-empty">
+                                <i class="bi bi-check2-circle"></i>
+                                <p class="mb-1">Nothing in the queue.</p>
+                                <a class="btn btn-sm btn-outline-secondary" asp-action="Manage">
+                                    Clear filters
+                                </a>
+                            </div>
+                        </td>
+                    </tr>
+                }
+                else
+                {
+                    foreach (var complaint in Model.Complaints)
+                    {
+                        <tr class="@(complaint.Priority == ComplaintPriority.Urgent && complaint.IsOpen ? "table-danger" : null)">
+                            <td class="text-muted">@complaint.Id</td>
+                            <td>
+                                <a class="fw-semibold text-decoration-none"
+                                   asp-action="Details" asp-route-id="@complaint.Id">@complaint.Title</a>
+                                @if (!string.IsNullOrWhiteSpace(complaint.AdminResponse))
+                                {
+                                    <i class="bi bi-reply-fill text-success ms-1" title="Replied"></i>
+                                }
+                            </td>
+                            <td class="small">
+                                @complaint.AuthorDisplayName
+                                @if (!complaint.IsAnonymous && !string.IsNullOrWhiteSpace(complaint.Student?.StudentId))
+                                {
+                                    <div class="text-muted">@(complaint.Student!.StudentId)</div>
+                                }
+                            </td>
+                            <td class="small">
+                                @if (complaint.Room is not null)
+                                {
+                                    <a asp-controller="Rooms" asp-action="Details"
+                                       asp-route-id="@complaint.RoomId">@complaint.Room.RoomNumber</a>
+                                }
+                                else
+                                {
+                                    <span class="text-muted">—</span>
+                                }
+                            </td>
+                            <td class="small">@complaint.Category</td>
+                            <td><span class="badge @complaint.PriorityBadgeClass">@complaint.Priority</span></td>
+                            <td><span class="badge @complaint.StatusBadgeClass">@complaint.Status</span></td>
+                            <td class="shms-num">@complaint.AgeInDays d</td>
+                            <td class="text-end">
+                                <a class="btn btn-sm btn-outline-primary"
+                                   asp-action="Details" asp-route-id="@complaint.Id">
+                                    Open
+                                </a>
+                            </td>
+                        </tr>
+                    }
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
